@@ -343,12 +343,7 @@ namespace Nevergreen
                 _activeBattleSystem = null;
             }
 
-            if (outcome == BattleOutcome.Victory)
-            {
-                // Defer room effect activation to CombatUI's reward popup close callback
-                SaveManager.SaveRun();
-            }
-            else if (outcome == BattleOutcome.Defeat)
+            if (outcome == BattleOutcome.Defeat)
             {
                 SaveManager.ClearActiveRun();
                 Clear();
