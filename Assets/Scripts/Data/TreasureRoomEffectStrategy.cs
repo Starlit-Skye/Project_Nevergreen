@@ -106,7 +106,6 @@ namespace Nevergreen.Data
             
             RunSessionManager.GrantScraps(amountScraps);
             RunSessionManager.GrantParts(amountParts);
-            SaveManager.SaveRun();
             
             Debug.Log($"[TreasureRoomEffectStrategy] Silently awarded {amountScraps} Scraps and {amountParts} Parts.");
 

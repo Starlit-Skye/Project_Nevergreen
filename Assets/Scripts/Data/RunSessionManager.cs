@@ -207,15 +207,6 @@ namespace Nevergreen
         static RunSessionManager()
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
-            UnityEngine.Application.quitting += OnApplicationQuit;
-        }
-
-        private static void OnApplicationQuit()
-        {
-            if (CurrentParty != null && CurrentParty.Count > 0)
-            {
-                SaveManager.SaveRun();
-            }
         }
 
         private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)

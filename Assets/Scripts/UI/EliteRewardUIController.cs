@@ -81,8 +81,6 @@ namespace Nevergreen.UI
 
         private void OnCloseClicked()
         {
-            SaveManager.SaveRun();
-
             gameObject.SetActive(false);
 
             var combatUI = UnityEngine.Object.FindFirstObjectByType<Nevergreen.Prototype.CombatUI>();

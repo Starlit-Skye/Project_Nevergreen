@@ -238,9 +238,6 @@ namespace Nevergreen.UI
 
         private void OnLeaveShopClicked()
         {
-            // Save state explicitly
-            SaveManager.SaveRun();
-
             // Room completion flow
             gameObject.SetActive(false);
 

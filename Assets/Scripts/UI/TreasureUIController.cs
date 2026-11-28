@@ -157,9 +157,6 @@ namespace Nevergreen.UI
             RunSessionManager.GrantScraps(_rolledScraps);
             RunSessionManager.GrantParts(_rolledParts);
 
-            // Save state explicitly
-            SaveManager.SaveRun();
-
             // Room completion flow
             gameObject.SetActive(false);
 
