@@ -207,15 +207,6 @@ namespace Nevergreen
         static RunSessionManager()
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
-            UnityEngine.Application.quitting += OnApplicationQuit;
-        }
-
-        private static void OnApplicationQuit()
-        {
-            if (CurrentParty != null && CurrentParty.Count > 0)
-            {
-                SaveManager.SaveRun();
-            }
         }
 
         private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
@@ -352,12 +343,7 @@ namespace Nevergreen
                 _activeBattleSystem = null;
             }
 
-            if (outcome == BattleOutcome.Victory)
-            {
-                // Defer room effect activation to CombatUI's reward popup close callback
-                SaveManager.SaveRun();
-            }
-            else if (outcome == BattleOutcome.Defeat)
+            if (outcome == BattleOutcome.Defeat)
             {
                 SaveManager.ClearActiveRun();
                 Clear();

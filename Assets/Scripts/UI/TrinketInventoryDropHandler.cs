@@ -13,9 +13,7 @@ namespace Nevergreen.UI
             {
                 TrinketData data = draggedItem.TrinketData;
                 if (draggedItem.Owner.TryUnequipTrinket(data))
-                {
-                    SaveManager.SaveRun();
-                    
+                {                    
                     // Reparent to the inventory container so it doesn't get destroyed by ForceRefresh
                     draggedItem.transform.SetParent(this.transform);
                     draggedItem.Initialize(data, null, -1);

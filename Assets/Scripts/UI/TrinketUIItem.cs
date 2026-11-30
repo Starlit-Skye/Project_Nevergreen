@@ -133,8 +133,6 @@ namespace Nevergreen.UI
                             {
                                 currentShop.OnItemPurchased(draggedItem.SlotIndex);
                             }
-
-                            if (!isShopContext) SaveManager.SaveRun();
                             
                             var containerUI = GetComponentInParent<ITrinketEquipContainerUI>();
                             if (containerUI != null)
@@ -161,8 +159,6 @@ namespace Nevergreen.UI
                         {
                             ownerA.equippedTrinkets[indexA] = y;
                             ownerB.equippedTrinkets[indexB] = x;
-                            
-                            if (!isShopContext) SaveManager.SaveRun();
                             
                             var containerUI = GetComponentInParent<ITrinketEquipContainerUI>();
                             if (containerUI != null)
@@ -191,8 +187,6 @@ namespace Nevergreen.UI
                         ownerB.TryUnequipTrinket(y);
                         ownerA.TryEquipTrinket(y);
                         ownerB.TryEquipTrinket(x);
-                        
-                        if (!isShopContext) SaveManager.SaveRun();
                         
                         var containerUI = GetComponentInParent<ITrinketEquipContainerUI>();
                         if (containerUI != null)
