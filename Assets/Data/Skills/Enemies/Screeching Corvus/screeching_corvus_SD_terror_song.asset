@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.SkillData
   skillId: screeching_corvus_SD_terror_song
   displayName: Terror Song
-  description: Deal damage to all enemies, high chance to Stun.
+  description: Deal damage to all enemies, applied Stun.
   modifier:
-    damagePercent: 1.5
+    damagePercent: 0.25
     healPercent: 0
     accuracyMod: 0
     criticalMod: 0
@@ -47,7 +47,7 @@ MonoBehaviour:
       data:
         statusType: 2
         targetStat: 5
-        applicationChance: 120
+        applicationChance: 90
         amplitude: 1
         amplitudeType: 0
         duration: 1

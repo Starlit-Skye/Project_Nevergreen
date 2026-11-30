@@ -16,10 +16,10 @@ MonoBehaviour:
   displayName: Claw The Eyes
   description: Deal damage, apply Acc Debuff
   modifier:
-    damagePercent: 0.6
+    damagePercent: 0.5
     healPercent: 0
     accuracyMod: 0
-    criticalMod: 0
+    criticalMod: 5
   effects:
   - rid: 3336827702047408128
   - rid: 3336827702047408129
@@ -48,7 +48,7 @@ MonoBehaviour:
         statusType: 3
         targetStat: 2
         applicationChance: 100
-        amplitude: 10
+        amplitude: 20
         amplitudeType: 2
         duration: 3
         ignoreMiss: 0

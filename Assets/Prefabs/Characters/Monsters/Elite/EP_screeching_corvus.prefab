@@ -125,6 +125,7 @@ GameObject:
   - component: {fileID: 5081814153396628863}
   - component: {fileID: 7259023275852088247}
   - component: {fileID: 7664516674936550575}
+  - component: {fileID: 8767640131654243463}
   m_Layer: 0
   m_Name: EP_screeching_corvus
   m_TagString: Untagged
@@ -238,3 +239,18 @@ MonoBehaviour:
     equippedTrinkets: []
   isStunned: 0
   skillUsesThisBattle_count: 0
+--- !u!114 &8767640131654243463
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8677282494213934289}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee2590bcf81992f468f0b2f7e60885c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Combat.ScreechingCorvusController
+  autoActionSkill: {fileID: 11400000, guid: 68a2b5092d280c9479a8c5e30d1e88ca, type: 2}
+  autoActionRoundInterval: 2
+  executeOnBattleStart: 1
