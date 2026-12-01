@@ -19,7 +19,7 @@ MonoBehaviour:
     damagePercent: 1
     healPercent: 0
     accuracyMod: 0
-    criticalMod: 0
+    criticalMod: 5
   effects:
   - rid: 3336827634317787138
   useRanks: 01000000020000000300000004000000
