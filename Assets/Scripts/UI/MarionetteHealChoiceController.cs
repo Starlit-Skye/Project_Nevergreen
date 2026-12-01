@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using Nevergreen.Combat;
 using Nevergreen.Data;
 using Nevergreen.Prototype;
 
@@ -37,8 +38,8 @@ namespace Nevergreen.UI
 
                     if (hpTexts != null && i < hpTexts.Length && hpTexts[i] != null)
                     {
-                        int maxHP = party[i].character.GetStatsForLevel(party[i].currentLevel).maxHP;
-                        int currentHP = party[i].currentHP ?? maxHP;
+                        int maxHP = PartyMemberStatCalculator.GetEffectiveMaxHP(party[i]);
+                        int currentHP = Mathf.Min(party[i].currentHP ?? maxHP, maxHP);
                         hpTexts[i].text = $"HP: {currentHP}/{maxHP}";
                     }
 
@@ -61,7 +62,7 @@ namespace Nevergreen.UI
         {
             if (member == null || member.character == null) return;
 
-            int maxHP = member.character.GetStatsForLevel(member.currentLevel).maxHP;
+            int maxHP = PartyMemberStatCalculator.GetEffectiveMaxHP(member);
             int currentHP = member.currentHP ?? maxHP;
 
             currentHP = Mathf.Min(maxHP, currentHP + 999);
@@ -86,7 +87,7 @@ namespace Nevergreen.UI
                 {
                     if (member == null || member.character == null) continue;
 
-                    int maxHP = member.character.GetStatsForLevel(member.currentLevel).maxHP;
+                    int maxHP = PartyMemberStatCalculator.GetEffectiveMaxHP(member);
                     int currentHP = member.currentHP ?? maxHP;
 
                     int healAmount = Mathf.RoundToInt(maxHP * 0.25f);

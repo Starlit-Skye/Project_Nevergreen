@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
 using Nevergreen;
+using Nevergreen.Combat;
 using Nevergreen.Data;
 
 namespace Nevergreen.Prototype
@@ -141,7 +142,7 @@ namespace Nevergreen.Prototype
                                 {
                                     if (member != null && member.character != null)
                                     {
-                                        var stats = member.character.GetStatsForLevel(member.currentLevel);
+                                        var stats = PartyMemberStatCalculator.GetEffectiveStats(member);
                                         if (stats != null)
                                         {
                                             member.currentHP = stats.maxHP;

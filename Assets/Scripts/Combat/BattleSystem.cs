@@ -468,7 +468,7 @@ namespace Nevergreen.Combat
                 var lifeLink = c.statusEffects.FirstOrDefault(s => s.type == StatusType.LifeLink && !s.IsExpired);
                 if (lifeLink != null)
                 {
-                    int healAmount = Mathf.RoundToInt(c.baseStats.maxHP * (lifeLink.amplitude / 100f));
+                    int healAmount = Mathf.RoundToInt(c.GetEffectiveStats().maxHP * (lifeLink.amplitude / 100f));
                     c.ReviveFromDowned(Mathf.Max(1, healAmount));
                     Debug.Log($"[BattleSystem] {c.DisplayName} revived from Downed state due to Life Link!");
                 }

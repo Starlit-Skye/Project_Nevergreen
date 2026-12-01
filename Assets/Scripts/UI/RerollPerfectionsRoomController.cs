@@ -228,7 +228,7 @@ namespace Nevergreen.UI
             if (hpText != null)
             {
                 int effectiveMaxHP = PartyMemberStatCalculator.GetEffectiveMaxHP(member);
-                int currentHP = member.currentHP ?? effectiveMaxHP;
+                int currentHP = Mathf.Min(member.currentHP ?? effectiveMaxHP, effectiveMaxHP);
                 hpText.text = $"HP: {currentHP}/{effectiveMaxHP}";
             }
         }
@@ -314,11 +314,7 @@ namespace Nevergreen.UI
             RerollPerfections(member);
 
             // 3. Recompute effective Max HP after trait changes and clamp currentHP if Max HP dropped
-            int postRerollMaxHP = PartyMemberStatCalculator.GetEffectiveMaxHP(member);
-            if (member.currentHP.HasValue && member.currentHP.Value >= postRerollMaxHP)
-            {
-                member.currentHP = null;
-            }
+            PartyMemberStatCalculator.ClampCurrentHP(member);
 
             // 4. Refresh UI
             RefreshPanels(member);

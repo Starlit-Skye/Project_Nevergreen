@@ -689,6 +689,85 @@ namespace Nevergreen.Tests
             UnityEngine.Object.DestroyImmediate(combatUIGo);
         }
 
+        [Test]
+        public void HealRoomEffect_UsesEffectiveMaxHP_AndDefensivelyClampsDisplay()
+        {
+            var characterAsset = ScriptableObject.CreateInstance<CharacterData>();
+            var statBlock = ScriptableObject.CreateInstance<StatBlockData>();
+            statBlock.maxHP = 100;
+            characterAsset.statPerLevel = new List<StatBlockData> { statBlock };
+
+            var trinket = ScriptableObject.CreateInstance<TrinketData>();
+            trinket.trinketId = "trinket_hp_60";
+            trinket.effectStrategies = new List<TrinketEffectStrategy>
+            {
+                new StatModifierTrinketStrategy
+                {
+                    statTarget = StatTarget.MaxHP,
+                    amplitudeType = AmplitudeType.Flat,
+                    amount = 60f
+                }
+            };
+
+            // Member 1: effective MaxHP = 160, currentHP = 100 -> 25% heal adds 40 => 140
+            var member1 = new PartyMemberInfo { currentLevel = 1, character = characterAsset, currentHP = 100 };
+            member1.equippedTrinkets.Add(trinket);
+
+            // Member 2: base MaxHP = 100, artificially over-max currentHP = 150 -> display clamps to 100/100
+            var member2 = new PartyMemberInfo { currentLevel = 1, character = characterAsset, currentHP = 150 };
+
+            var party = new List<PartyMemberInfo> { member1, member2 };
+
+            var go = new GameObject("HealChoice");
+            var controller = go.AddComponent<Nevergreen.UI.MarionetteHealChoiceController>();
+
+            var btn1Go = new GameObject("Btn1");
+            btn1Go.transform.SetParent(go.transform);
+            var btn1 = btn1Go.AddComponent<UnityEngine.UI.Button>();
+            btn1Go.AddComponent<TMPro.TextMeshProUGUI>();
+
+            var btn2Go = new GameObject("Btn2");
+            btn2Go.transform.SetParent(go.transform);
+            var btn2 = btn2Go.AddComponent<UnityEngine.UI.Button>();
+            btn2Go.AddComponent<TMPro.TextMeshProUGUI>();
+
+            var hp1Go = new GameObject("HP1");
+            hp1Go.transform.SetParent(go.transform);
+            var hp1 = hp1Go.AddComponent<TMPro.TextMeshProUGUI>();
+
+            var hp2Go = new GameObject("HP2");
+            hp2Go.transform.SetParent(go.transform);
+            var hp2 = hp2Go.AddComponent<TMPro.TextMeshProUGUI>();
+
+            var healAllGo = new GameObject("HealAllBtn");
+            healAllGo.transform.SetParent(go.transform);
+            var healAllBtn = healAllGo.AddComponent<UnityEngine.UI.Button>();
+
+            typeof(Nevergreen.UI.MarionetteHealChoiceController)
+                .GetField("marionetteButtons", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?.SetValue(controller, new UnityEngine.UI.Button[] { btn1, btn2, null, null });
+            typeof(Nevergreen.UI.MarionetteHealChoiceController)
+                .GetField("hpTexts", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?.SetValue(controller, new TMPro.TextMeshProUGUI[] { hp1, hp2, null, null });
+            typeof(Nevergreen.UI.MarionetteHealChoiceController)
+                .GetField("healAllButton", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?.SetValue(controller, healAllBtn);
+
+            controller.Initialize(party);
+            Assert.AreEqual("HP: 100/160", hp1.text);
+            Assert.AreEqual("HP: 100/100", hp2.text, "Displayed HP should never exceed effective MaxHP.");
+
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Error, "[MarionetteHealChoiceController] CombatUI not found!");
+            healAllBtn.onClick.Invoke();
+
+            Assert.AreEqual(140, member1.currentHP, "25% of 160 effective MaxHP is 40 => 100 + 40 = 140.");
+
+            UnityEngine.Object.DestroyImmediate(trinket);
+            UnityEngine.Object.DestroyImmediate(statBlock);
+            UnityEngine.Object.DestroyImmediate(characterAsset);
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
         // ============================================================
         // ScrapsRewardRoomEffectStrategy Tests
         // ============================================================

@@ -74,8 +74,9 @@ namespace Nevergreen.Combat.AI.Nodes
 
         private bool EvaluateCharacter(CombatCharacter character)
         {
+            int effectiveMaxHP = character.GetEffectiveStats().maxHP;
             float value = usePercentage
-                ? (character.baseStats.maxHP > 0 ? (float)character.currentHP / character.baseStats.maxHP * 100f : 0f)
+                ? (effectiveMaxHP > 0 ? (float)character.currentHP / effectiveMaxHP * 100f : 0f)
                 : character.currentHP;
 
             return comparison switch

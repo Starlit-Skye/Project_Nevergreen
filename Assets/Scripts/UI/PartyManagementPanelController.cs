@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Nevergreen.Combat;
 using Nevergreen.Data;
 
 namespace Nevergreen.UI
@@ -563,7 +564,8 @@ namespace Nevergreen.UI
 
         private void PopulateStats(PartyMemberInfo member)
         {
-            var stats = member.character.GetStatsForLevel(member.currentLevel);
+            var stats = PartyMemberStatCalculator.GetEffectiveStats(member);
+            if (stats == null) return;
 
             if (coreStatsText != null)
             {

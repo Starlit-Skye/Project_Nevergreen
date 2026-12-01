@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
+using Nevergreen.Combat;
 using Nevergreen.Data;
 
 namespace Nevergreen.UI
@@ -242,7 +243,7 @@ namespace Nevergreen.UI
             if (infoNameText != null)
                 infoNameText.text = data.displayName + " - LV " + info.currentLevel;
 
-            var stats = data.GetStatsForLevel(info.currentLevel);
+            var stats = PartyMemberStatCalculator.GetEffectiveStats(info);
 
             if (coreStatsText != null && stats != null)
             {

@@ -354,5 +354,38 @@ namespace Nevergreen.Tests
             Assert.AreEqual(1, RubblesEventController.ComputeDamagedHP(1, 100, 0.5f));
             Assert.AreEqual(0, RubblesEventController.ComputeDamagedHP(0, 100, 0.5f));
         }
+
+        [Test]
+        public void OnClearRubbleClicked_UsesEffectiveMaxHPFromTraitsAndTrinkets()
+        {
+            CreateDummyCombatUI(out _);
+
+            var member = CreatePartyMember("A", maxHP: 100, currentHP: null);
+            var perf = ScriptableObject.CreateInstance<TraitData>();
+            perf.traitId = "P_HP_100";
+            perf.traitType = TraitType.Perfection;
+            perf.effectStrategies = new List<TraitEffectStrategy>
+            {
+                new Nevergreen.Combat.StatModifierTraitStrategy
+                {
+                    targetStat = StatTarget.MaxHP,
+                    amplitudeType = Nevergreen.Combat.AmplitudeType.Flat,
+                    amount = 100
+                }
+            };
+            member.perfections.Add(perf); // Effective MaxHP = 200
+
+            typeof(RubblesEventController)
+                .GetField("damagePercent", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?.SetValue(_controller, 0.25f);
+
+            _controller.Initialize(new List<PartyMemberInfo> { member });
+            _clearRubbleButton.onClick.Invoke();
+
+            // Full HP (200) - 25% of 200 (50) = 150
+            Assert.AreEqual(150, member.currentHP);
+
+            ScriptableObject.DestroyImmediate(perf);
+        }
     }
 }

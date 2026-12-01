@@ -304,5 +304,46 @@ namespace Nevergreen.Tests
 
             ScriptableObject.DestroyImmediate(skill);
         }
+
+        [Test]
+        public void UpdateInfoPanel_DisplaysEffectiveStatsFromTraits()
+        {
+            var perf = ScriptableObject.CreateInstance<TraitData>();
+            perf.traitId = "perf_spd_plus_4";
+            perf.traitType = TraitType.Perfection;
+            perf.effectStrategies = new List<TraitEffectStrategy>
+            {
+                new Nevergreen.Combat.StatModifierTraitStrategy
+                {
+                    targetStat = StatTarget.Speed,
+                    amplitudeType = Nevergreen.Combat.AmplitudeType.Flat,
+                    amount = 4
+                }
+            };
+
+            RunSessionManager.CurrentParty = new List<PartyMemberInfo>
+            {
+                new PartyMemberInfo
+                {
+                    character = _charOther,
+                    currentLevel = 1,
+                    equippedSkills = new List<SkillData>(),
+                    perfections = new List<TraitData> { perf },
+                    imperfections = new List<TraitData>()
+                }
+            };
+
+            int expectedSpeed = _charOther.GetStatsForLevel(1).speed + 4;
+
+            var startMethod = typeof(MarionetteSelectionController).GetMethod("Start", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            startMethod.Invoke(_controller, null);
+
+            var onPartyMemberClickedMethod = typeof(MarionetteSelectionController).GetMethod("OnPartyMemberClicked", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            onPartyMemberClickedMethod.Invoke(_controller, new object[] { 0 });
+
+            StringAssert.Contains($"Speed: {expectedSpeed}", _controller.coreStatsText.text);
+
+            ScriptableObject.DestroyImmediate(perf);
+        }
     }
 }

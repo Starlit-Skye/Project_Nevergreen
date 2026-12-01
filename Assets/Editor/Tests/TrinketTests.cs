@@ -557,6 +557,51 @@ namespace Nevergreen.Tests
         }
 
         [Test]
+        public void SelfDamageOnAttackTrinket_ScalesFromEffectiveMaxHP()
+        {
+            var selfDmgTrinket = ScriptableObject.CreateInstance<TrinketData>();
+            selfDmgTrinket.trinketId = "t_self_dmg";
+            selfDmgTrinket.effectStrategies.Add(new SelfDamageOnAttackTrinketStrategy { maxHpPercentageDamage = 10f });
+
+            var hpBoostTrinket = ScriptableObject.CreateInstance<TrinketData>();
+            hpBoostTrinket.trinketId = "t_hp_boost";
+            hpBoostTrinket.effectStrategies.Add(new StatModifierTrinketStrategy
+            {
+                statTarget = StatTarget.MaxHP,
+                amplitudeType = AmplitudeType.Flat,
+                amount = 100f
+            });
+
+            _partyMember.TryEquipTrinket(selfDmgTrinket);
+            _partyMember.TryEquipTrinket(hpBoostTrinket);
+            _character.partyInfo = _partyMember;
+
+            var playerStats = ScriptableObject.CreateInstance<StatBlockData>();
+            playerStats.maxHP = 100;
+            _character.characterData.statPerLevel[0] = playerStats;
+            _character.InitializeForCombat(Team.Player, 1); // Effective MaxHP = 200, currentHP = 200
+            _character.ActivateTraits(_battleSystem);
+
+            var skill = ScriptableObject.CreateInstance<SkillData>();
+            skill.skillId = "test_dmg_skill";
+            skill.modifier = new SkillModifier { damagePercent = 1f };
+
+            var ctx = new SkillContext(_character, skill, new List<CombatCharacter>(), _battleSystem, new System.Random(42));
+
+            var evGlobal = _battleSystem.GetType().GetField("OnBeforeDamageCalculation", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var delGlobal = (System.Action<SkillContext>)evGlobal.GetValue(_battleSystem);
+            delGlobal?.Invoke(ctx);
+
+            // 10% of 200 effective MaxHP = 20 damage => 180 remaining
+            Assert.AreEqual(180, _character.currentHP, "SelfDamageOnAttackTrinket should scale from effective MaxHP.");
+
+            ScriptableObject.DestroyImmediate(selfDmgTrinket);
+            ScriptableObject.DestroyImmediate(hpBoostTrinket);
+            ScriptableObject.DestroyImmediate(playerStats);
+            ScriptableObject.DestroyImmediate(skill);
+        }
+
+        [Test]
         public void StatModifierTrinket_Unequip_RemovesStatsCorrectly()
         {
             var trinket = ScriptableObject.CreateInstance<TrinketData>();

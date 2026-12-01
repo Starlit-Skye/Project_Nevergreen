@@ -173,17 +173,10 @@ namespace Nevergreen.Combat
 
             baseStats = new CombatStats(statBlock);
 
-            if (team == Team.Player && resolvedPartyInfo != null)
+            bool startAtFullHP = !(team == Team.Player && resolvedPartyInfo != null && resolvedPartyInfo.currentHP.HasValue);
+            if (!startAtFullHP)
             {
-                if (resolvedPartyInfo.currentHP.HasValue)
-                {
-                    currentHP = resolvedPartyInfo.currentHP.Value;
-                }
-                else
-                {
-                    currentHP = baseStats.maxHP;
-                    resolvedPartyInfo.currentHP = currentHP;
-                }
+                currentHP = resolvedPartyInfo.currentHP.Value;
             }
             else
             {
@@ -262,7 +255,18 @@ namespace Nevergreen.Combat
                 }
             }
 
-            ClampCurrentHPToEffectiveMax();
+            if (startAtFullHP)
+            {
+                currentHP = GetEffectiveStats().maxHP;
+                if (team == Team.Player && resolvedPartyInfo != null)
+                {
+                    resolvedPartyInfo.currentHP = currentHP;
+                }
+            }
+            else
+            {
+                ClampCurrentHPToEffectiveMax();
+            }
 
             animator = GetComponentInChildren<Animator>();
             if (animator == null)
@@ -339,9 +343,34 @@ namespace Nevergreen.Combat
                 netPercent[kvp.Key] += kvp.Value / 100f;
             }
 
+            CombatStats effective = ApplyStatModifiers(baseStats, netPercent, netFlat, combatConfig);
+
+            // Apply innate Pile bonuses
+            if (state == LifeState.Pile)
+            {
+                effective.moveResist += 300;
+            }
+
+            return effective;
+        }
+
+        /// <summary>
+        /// Applies flat and percentage stat modifiers across all 12 stats, enforces floor clamping,
+        /// and applies upper caps for Defense and Dodge from <paramref name="combatConfig"/> when provided.
+        /// </summary>
+        public static CombatStats ApplyStatModifiers(
+            CombatStats baseStats,
+            Dictionary<StatTarget, float> netPercent,
+            Dictionary<StatTarget, int> netFlat,
+            CombatConfig combatConfig = null)
+        {
+            if (baseStats == null) return new CombatStats();
+
+            netPercent ??= new Dictionary<StatTarget, float>();
+            netFlat ??= new Dictionary<StatTarget, int>();
+
             CombatStats effective = baseStats.Clone();
 
-            // 3. Apply unified modifications to each of the 12 stats
             effective.attack = GetModifiedStatValue(baseStats.attack, StatTarget.Attack, netPercent, netFlat);
             effective.defense = GetModifiedStatValue(baseStats.defense, StatTarget.Defense, netPercent, netFlat);
             effective.accuracy = GetModifiedStatValue(baseStats.accuracy, StatTarget.Accuracy, netPercent, netFlat);
@@ -349,24 +378,17 @@ namespace Nevergreen.Combat
             effective.critChance = GetModifiedStatValue(baseStats.critChance, StatTarget.CritChance, netPercent, netFlat);
             effective.speed = GetModifiedStatValue(baseStats.speed, StatTarget.Speed, netPercent, netFlat);
             effective.maxHP = GetModifiedStatValue(baseStats.maxHP, StatTarget.MaxHP, netPercent, netFlat);
-            
+
             effective.bleedResist = GetModifiedStatValue(baseStats.bleedResist, StatTarget.BleedResist, netPercent, netFlat);
             effective.blightResist = GetModifiedStatValue(baseStats.blightResist, StatTarget.BlightResist, netPercent, netFlat);
             effective.stunResist = GetModifiedStatValue(baseStats.stunResist, StatTarget.StunResist, netPercent, netFlat);
             effective.debuffResist = GetModifiedStatValue(baseStats.debuffResist, StatTarget.DebuffResist, netPercent, netFlat);
             effective.moveResist = GetModifiedStatValue(baseStats.moveResist, StatTarget.MoveResist, netPercent, netFlat);
 
-            // Enforce hard caps
             if (combatConfig != null)
             {
                 effective.defense = Mathf.Min(effective.defense, combatConfig.defenseCap);
                 effective.dodge = Mathf.Min(effective.dodge, combatConfig.dodgeCap);
-            }
-
-            // Apply innate Pile bonuses
-            if (state == LifeState.Pile)
-            {
-                effective.moveResist += 300;
             }
 
             return effective;

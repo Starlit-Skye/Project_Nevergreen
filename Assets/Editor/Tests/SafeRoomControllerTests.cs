@@ -226,5 +226,37 @@ namespace Nevergreen.Tests
             Assert.IsFalse(buttons[2].gameObject.activeSelf, "Slot 2 is null member, should be inactive.");
             Assert.IsFalse(buttons[3].gameObject.activeSelf, "Slot 3 out of bounds, should be inactive.");
         }
+
+        [Test]
+        public void SafeRoom_HealsPercentOfEffectiveMaxHP_WithTraitAndTrinketBonuses()
+        {
+            var character = CreateMockCharacter(100);
+            var trinket = ScriptableObject.CreateInstance<TrinketData>();
+            trinket.trinketId = "t_hp_40";
+            trinket.effectStrategies = new List<TrinketEffectStrategy>
+            {
+                new StatModifierTrinketStrategy
+                {
+                    statTarget = StatTarget.MaxHP,
+                    amplitudeType = Nevergreen.Combat.AmplitudeType.Flat,
+                    amount = 40f
+                }
+            };
+            _objectsToCleanUp.Add(trinket);
+
+            var member = new PartyMemberInfo { currentLevel = 1, character = character, currentHP = 20 };
+            member.TryEquipTrinket(trinket); // Effective MaxHP = 140
+            var party = new List<PartyMemberInfo> { member };
+
+            var (_, controller, buttons) = CreateControllerHierarchy();
+            controller.HealPercent = 0.5f;
+
+            controller.Initialize(party);
+            LogAssert.Expect(LogType.Error, "[SafeRoomController] CombatUI not found!");
+            buttons[0].onClick.Invoke();
+
+            // 20 + 50% of 140 (70) = 90
+            Assert.AreEqual(90, member.currentHP);
+        }
     }
 }

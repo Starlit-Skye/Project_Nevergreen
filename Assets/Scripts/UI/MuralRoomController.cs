@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using Nevergreen.Combat;
 using Nevergreen.Data;
 using Nevergreen.Prototype;
 
@@ -182,7 +183,7 @@ namespace Nevergreen.UI
                     var member = party[i];
                     if (member == null || member.character == null) continue;
 
-                    var stats = member.character.GetStatsForLevel(member.currentLevel);
+                    var stats = PartyMemberStatCalculator.GetEffectiveStats(member);
                     if (stats == null) continue;
 
                     int maxHP = stats.maxHP;

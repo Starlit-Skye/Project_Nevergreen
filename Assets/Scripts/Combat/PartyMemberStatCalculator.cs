@@ -10,18 +10,25 @@ namespace Nevergreen.Combat
     public static class PartyMemberStatCalculator
     {
         /// <summary>
-        /// Returns the effective Max HP for the given party member after applying all active
-        /// Perfection, Imperfection, and Trinket passive stat modifiers. Clamped at minimum 1.
+        /// Returns all 12 effective stats for the given party member after applying active
+        /// Perfection, Imperfection, and Trinket passive stat modifiers, floor clamping, and
+        /// Defense/Dodge caps from <paramref name="combatConfig"/> (or <see cref="GameDatabase.Instance"/>).
+        /// Returns null if the member, its character template, or its level stat block is missing.
         /// </summary>
-        public static int GetEffectiveMaxHP(PartyMemberInfo member)
+        public static CombatStats GetEffectiveStats(PartyMemberInfo member, CombatConfig combatConfig = null)
         {
             if (member == null || member.character == null)
             {
-                return 1;
+                return null;
             }
 
             var baseStatBlock = member.character.GetStatsForLevel(member.currentLevel);
-            int baseMaxHP = baseStatBlock != null ? baseStatBlock.maxHP : 1;
+            if (baseStatBlock == null)
+            {
+                return null;
+            }
+
+            var resolvedConfig = combatConfig ?? (GameDatabase.Instance != null ? GameDatabase.Instance.CombatConfig : null);
 
             var traitMod = new TraitStatModifier();
 
@@ -70,8 +77,41 @@ namespace Nevergreen.Combat
                 netPercent[kvp.Key] = kvp.Value / 100f;
             }
 
-            return CombatCharacter.GetModifiedStatValue(baseMaxHP, StatTarget.MaxHP, netPercent, traitMod.flatBonuses);
+            return CombatCharacter.ApplyStatModifiers(new CombatStats(baseStatBlock), netPercent, traitMod.flatBonuses, resolvedConfig);
+        }
+
+        /// <summary>
+        /// Returns the effective Max HP for the given party member after applying all active
+        /// Perfection, Imperfection, and Trinket passive stat modifiers. Clamped at minimum 1.
+        /// </summary>
+        public static int GetEffectiveMaxHP(PartyMemberInfo member)
+        {
+            var stats = GetEffectiveStats(member);
+            return stats != null ? stats.maxHP : 1;
+        }
+
+        /// <summary>
+        /// Clamps <see cref="PartyMemberInfo.currentHP"/> so it never exceeds effective Max HP.
+        /// When <c>currentHP</c> is at or above effective Max HP, resets it to <c>null</c> (full health).
+        /// Safely no-ops when character or stat blocks are unconfigured.
+        /// </summary>
+        public static void ClampCurrentHP(PartyMemberInfo member)
+        {
+            if (member == null || !member.currentHP.HasValue || member.character == null)
+            {
+                return;
+            }
+
+            if (member.character.statPerLevel == null || member.character.statPerLevel.Count == 0)
+            {
+                return;
+            }
+
+            int effectiveMaxHP = GetEffectiveMaxHP(member);
+            if (member.currentHP.Value >= effectiveMaxHP)
+            {
+                member.currentHP = null;
+            }
         }
     }
 }
-

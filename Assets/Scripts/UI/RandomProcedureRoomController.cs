@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Nevergreen.Combat;
 using Nevergreen.Data;
 using Nevergreen.Prototype;
 
@@ -294,7 +295,7 @@ namespace Nevergreen.UI
                 infoNameText.text = data.displayName + " - LV " + info.currentLevel;
             }
 
-            var stats = data.GetStatsForLevel(info.currentLevel);
+            var stats = PartyMemberStatCalculator.GetEffectiveStats(info);
 
             if (coreStatsText != null && stats != null)
             {

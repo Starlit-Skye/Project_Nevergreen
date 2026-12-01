@@ -21,7 +21,7 @@ namespace Nevergreen.Data
             {
                 if (ctx.user == instance.owner && ctx.skill != null && ctx.skill.modifier.IsDamage)
                 {
-                    int dmg = Mathf.RoundToInt(instance.owner.baseStats.maxHP * (maxHpPercentageDamage / 100f));
+                    int dmg = Mathf.RoundToInt(instance.owner.GetEffectiveStats().maxHP * (maxHpPercentageDamage / 100f));
                     instance.owner.TakeDamage(dmg, false);
                     Debug.Log($"[SelfDamageTrinket] {instance.owner.DisplayName} took {dmg} damage from attacking.");
                 }

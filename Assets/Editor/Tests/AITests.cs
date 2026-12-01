@@ -81,6 +81,38 @@ namespace Nevergreen.Tests
         }
 
         [Test]
+        public void HealthCondition_Percentage_UsesEffectiveMaxHP()
+        {
+            var perf = ScriptableObject.CreateInstance<TraitData>();
+            perf.traitId = "P_HP_100";
+            perf.traitType = TraitType.Perfection;
+            perf.effectStrategies = new List<TraitEffectStrategy>
+            {
+                new StatModifierTraitStrategy
+                {
+                    targetStat = StatTarget.MaxHP,
+                    amplitudeType = AmplitudeType.Flat,
+                    amount = 100
+                }
+            };
+            _brainChar.activeTraits.Add(new TraitInstance(perf, _brainChar, _battleSystem));
+            // Base MaxHP = 100, Effective MaxHP = 200; set currentHP = 80 (40% of effective, 80% of base)
+            _brainChar.currentHP = 80;
+
+            var condition = new HealthCondition
+            {
+                target = HealthCondition.ComparisonTarget.Self,
+                comparison = HealthCondition.ComparisonOp.LessThan,
+                threshold = 50f,
+                usePercentage = true
+            };
+
+            Assert.IsTrue(condition.IsMet(_brain, _battleSystem), "80 / 200 effective MaxHP (40%) should satisfy < 50%.");
+
+            ScriptableObject.DestroyImmediate(perf);
+        }
+
+        [Test]
         public void HealthCondition_AnyAllyLessThan_EvaluatesCorrectly()
         {
             var condition = new HealthCondition
