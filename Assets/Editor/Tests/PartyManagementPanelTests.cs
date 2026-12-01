@@ -433,5 +433,64 @@ namespace Nevergreen.Tests
             var skillButton = controller.skillsContainer.GetChild(0).GetComponent<Button>();
             Assert.IsFalse(skillButton.interactable);
         }
+
+        [Test]
+        public void PopulateStats_DisplaysEffectiveStatsModifiedByTraitsAndTrinkets()
+        {
+            var memberInfo = new PartyMemberInfo
+            {
+                character = dummyCharacter,
+                currentLevel = 1
+            };
+
+            var perf = ScriptableObject.CreateInstance<TraitData>();
+            perf.traitId = "perf_atk_10";
+            perf.traitType = TraitType.Perfection;
+            perf.effectStrategies = new List<TraitEffectStrategy>
+            {
+                new Nevergreen.Combat.StatModifierTraitStrategy
+                {
+                    targetStat = StatTarget.Attack,
+                    amplitudeType = Nevergreen.Combat.AmplitudeType.Flat,
+                    amount = 15
+                }
+            };
+            memberInfo.perfections.Add(perf);
+
+            var trinket = ScriptableObject.CreateInstance<TrinketData>();
+            trinket.trinketId = "trinket_bleed_20";
+            trinket.effectStrategies = new List<TrinketEffectStrategy>
+            {
+                new StatModifierTrinketStrategy
+                {
+                    statTarget = StatTarget.BleedResist,
+                    amplitudeType = Nevergreen.Combat.AmplitudeType.Flat,
+                    amount = 20f
+                }
+            };
+            memberInfo.TryEquipTrinket(trinket);
+
+            RunSessionManager.CurrentParty.Add(memberInfo);
+
+            var baseStats = dummyCharacter.GetStatsForLevel(1);
+            int expectedAttack = baseStats.attack + 15;
+            int expectedBleedRes = baseStats.bleedResist + 20;
+
+            var startMethod = typeof(PartyManagementPanelController).GetMethod("Start", BindingFlags.NonPublic | BindingFlags.Instance);
+            startMethod.Invoke(controller, null);
+            var selectMethod = typeof(PartyManagementPanelController).GetMethod("OnSlotClicked", BindingFlags.NonPublic | BindingFlags.Instance);
+            selectMethod.Invoke(controller, new object[] { 0 });
+
+            StringAssert.Contains($"Attack: {expectedAttack}", controller.coreStatsText.text);
+            StringAssert.Contains($"Bleed Res: {expectedBleedRes}%", controller.resText.text);
+
+            memberInfo.TryUnequipTrinket(trinket);
+            controller.RefreshTrinketUI();
+
+            StringAssert.Contains($"Bleed Res: {baseStats.bleedResist}%", controller.resText.text);
+
+            Object.DestroyImmediate(perf);
+            Object.DestroyImmediate(trinket);
+        }
     }
 }

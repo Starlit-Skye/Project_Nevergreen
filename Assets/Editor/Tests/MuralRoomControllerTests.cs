@@ -413,6 +413,33 @@ namespace Nevergreen.Tests
             _leaveButton.onClick.Invoke();
             Assert.IsTrue(_uiRoot.activeSelf);
         }
+
+        [Test]
+        public void OnDestroyClicked_UsesEffectiveMaxHPFromTraitsAndTrinkets()
+        {
+            var member = CreatePartyMember("doll_eff", maxHP: 100, currentHP: null);
+            var trinket = ScriptableObject.CreateInstance<TrinketData>();
+            trinket.trinketId = "trinket_hp_100";
+            trinket.effectStrategies = new List<TrinketEffectStrategy>
+            {
+                new StatModifierTrinketStrategy
+                {
+                    statTarget = StatTarget.MaxHP,
+                    amplitudeType = Nevergreen.Combat.AmplitudeType.Flat,
+                    amount = 100f
+                }
+            };
+            _cleanupSos.Add(trinket);
+            member.TryEquipTrinket(trinket); // Effective MaxHP = 200
+
+            SetPrivateField("damagePercent", 0.25f);
+            _controller.Initialize(new List<PartyMemberInfo> { member });
+
+            _destroyButton.onClick.Invoke();
+
+            // Full HP (200) - 25% of 200 (50) = 150
+            Assert.AreEqual(150, member.currentHP);
+        }
     }
 }
 

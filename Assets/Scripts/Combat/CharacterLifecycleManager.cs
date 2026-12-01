@@ -106,8 +106,11 @@ namespace Nevergreen.Combat
             }
             else
             {
+                // Clear all previous status effects (Bleeds, Buffs, etc.) before computing Pile HP
+                character.statusEffects.Clear();
+
                 character.state = LifeState.Pile;
-                character.currentHP = character.baseStats.maxHP / 2;
+                character.currentHP = character.GetEffectiveStats().maxHP / 2;
                 
                 int defaultDuration = 4;
                 var config = GameDatabase.Instance != null ? GameDatabase.Instance.CombatConfig : null;
@@ -116,9 +119,6 @@ namespace Nevergreen.Combat
                     defaultDuration = config.pileDuration;
                 }
                 character.pileDuration = defaultDuration;
-
-                // Clear all previous status effects (Bleeds, Buffs, etc.)
-                character.statusEffects.Clear();
 
                 Debug.Log($"[CharacterLifecycleManager] {character.DisplayName} has become a Pile. HP: {character.currentHP}, Duration: {character.pileDuration}");
             }

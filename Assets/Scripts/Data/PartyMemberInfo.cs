@@ -61,6 +61,7 @@ namespace Nevergreen.Data
             {
                 equippedTrinkets.Add(trinket);
             }
+            Nevergreen.Combat.PartyMemberStatCalculator.ClampCurrentHP(this);
             return true;
         }
 
@@ -78,6 +79,7 @@ namespace Nevergreen.Data
             if (index != -1)
             {
                 equippedTrinkets[index] = null;
+                Nevergreen.Combat.PartyMemberStatCalculator.ClampCurrentHP(this);
                 return true;
             }
             return false;
@@ -135,6 +137,7 @@ namespace Nevergreen.Data
 
             var list = trait.traitType == TraitType.Perfection ? perfections : imperfections;
             list.Add(trait);
+            Nevergreen.Combat.PartyMemberStatCalculator.ClampCurrentHP(this);
             return true;
         }
 
@@ -145,10 +148,16 @@ namespace Nevergreen.Data
         {
             if (trait == null) return false;
 
-            if (trait.traitType == TraitType.Perfection)
-                return perfections.Remove(trait);
-            else
-                return imperfections.Remove(trait);
+            bool removed = trait.traitType == TraitType.Perfection
+                ? perfections.Remove(trait)
+                : imperfections.Remove(trait);
+
+            if (removed)
+            {
+                Nevergreen.Combat.PartyMemberStatCalculator.ClampCurrentHP(this);
+            }
+
+            return removed;
         }
     }
 }

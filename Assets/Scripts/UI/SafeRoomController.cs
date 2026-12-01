@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using Nevergreen.Combat;
 using Nevergreen.Data;
 using Nevergreen.Prototype;
 
@@ -54,7 +55,7 @@ namespace Nevergreen.UI
         {
             if (member == null || member.character == null) return;
 
-            int maxHP = member.character.GetStatsForLevel(member.currentLevel).maxHP;
+            int maxHP = PartyMemberStatCalculator.GetEffectiveMaxHP(member);
             int currentHP = member.currentHP ?? maxHP;
 
             int healAmount = Mathf.RoundToInt(maxHP * healPercent);

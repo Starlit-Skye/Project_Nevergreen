@@ -37,15 +37,16 @@ namespace Nevergreen.Combat
             }
             context.extra[appliedKey] = true;
 
+            int effectiveMaxHP = context.user.GetEffectiveStats().maxHP;
             int finalDamage = damageAmount;
             if (isPercentageOfMaxHP)
             {
-                finalDamage = Mathf.RoundToInt(context.user.baseStats.maxHP * (damageAmount / 100f));
+                finalDamage = Mathf.RoundToInt(effectiveMaxHP * (damageAmount / 100f));
             }
 
             // Apply damage to self
             context.user.TakeDamage(finalDamage, false); // self damage doesn't crit
-            Debug.Log($"  -> {context.user.DisplayName} took {finalDamage} self-damage (HP: {context.user.currentHP}/{context.user.baseStats.maxHP})");
+            Debug.Log($"  -> {context.user.DisplayName} took {finalDamage} self-damage (HP: {context.user.currentHP}/{effectiveMaxHP})");
         }
     }
 }

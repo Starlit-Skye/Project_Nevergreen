@@ -81,6 +81,44 @@ namespace Nevergreen.Combat.Tests
         }
 
         [Test]
+        public void SelfDamageEffect_PercentageDamage_UsesEffectiveMaxHP()
+        {
+            var perf = ScriptableObject.CreateInstance<TraitData>();
+            perf.traitId = "P_HP_100";
+            perf.traitType = TraitType.Perfection;
+            perf.effectStrategies = new List<TraitEffectStrategy>
+            {
+                new StatModifierTraitStrategy
+                {
+                    targetStat = StatTarget.MaxHP,
+                    amplitudeType = AmplitudeType.Flat,
+                    amount = 100
+                }
+            };
+            _character.activeTraits.Add(new TraitInstance(perf, _character, _battleSystem));
+            _character.currentHP = 200; // Effective MaxHP = 200
+
+            var effect = new SelfDamageEffect
+            {
+                damageAmount = 25, // 25% of 200 = 50
+                isPercentageOfMaxHP = true,
+                ignoreMiss = true
+            };
+
+            var target = CombatTestHelper.CreateCombatCharacter("Target", Team.Enemy, 1);
+            _cleanup.Add(target.gameObject);
+
+            var ctx = new SkillContext(_character, CombatTestHelper.CreateDamageSkill(), new List<CombatCharacter> { target }, _battleSystem, CombatTestHelper.CreateFixedRng());
+            ctx.didHit = true;
+
+            effect.Execute(ctx, target);
+
+            Assert.AreEqual(150, _character.currentHP, "Self-damage should scale off effective MaxHP (25% of 200 = 50).");
+
+            ScriptableObject.DestroyImmediate(perf);
+        }
+
+        [Test]
         public void SelfDamageEffect_OnlyAppliesOncePerExecution()
         {
             var effect = new SelfDamageEffect

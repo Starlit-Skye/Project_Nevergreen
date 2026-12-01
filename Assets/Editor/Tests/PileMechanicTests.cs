@@ -167,6 +167,44 @@ namespace Nevergreen.Tests
         }
 
         [Test]
+        public void FinalizeDefeat_PileHPScaledFromEffectiveMaxHP_IgnoringClearedStatusBuffs()
+        {
+            var battleSystemGo = new GameObject("BattleSystem");
+            _cleanup.Add(battleSystemGo);
+            var battleSystem = battleSystemGo.AddComponent<BattleSystem>();
+
+            var c = Track("hero", leavesPile: true);
+            c.baseStats.maxHP = 100;
+
+            var perf = ScriptableObject.CreateInstance<TraitData>();
+            perf.traitId = "P_HP_60";
+            perf.traitType = TraitType.Perfection;
+            perf.effectStrategies = new List<TraitEffectStrategy>
+            {
+                new StatModifierTraitStrategy
+                {
+                    targetStat = StatTarget.MaxHP,
+                    amplitudeType = AmplitudeType.Flat,
+                    amount = 60
+                }
+            };
+            c.activeTraits.Add(new TraitInstance(perf, c, battleSystem));
+
+            // Add a temporary +100% MaxHP buff that should be cleared BEFORE Pile HP is computed
+            c.AddStatus(new StatusEffectInstance(StatusType.Buff, StatTarget.MaxHP, 100, 3));
+            c.currentHP = c.GetEffectiveStats().maxHP; // 320 while buffed
+
+            battleSystem.StartBattle(new List<CombatCharacter> { c }, new List<CombatCharacter>());
+            c.TakeDamage(c.currentHP + 1);
+
+            Assert.AreEqual(LifeState.Pile, c.state);
+            // Permanent effective MaxHP = 100 + 60 = 160 -> Pile HP = 80
+            Assert.AreEqual(80, c.currentHP, "Pile HP should be half of trait/trinket effective MaxHP after clearing transient statuses.");
+
+            ScriptableObject.DestroyImmediate(perf);
+        }
+
+        [Test]
         public void Pile_DecaysAndBecomesDestroyed_WhenDurationReachesZero()
         {
             var c = Track("hero", leavesPile: true);

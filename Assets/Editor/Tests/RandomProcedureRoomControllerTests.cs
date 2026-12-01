@@ -551,6 +551,32 @@ namespace Nevergreen.Tests
             _procedureButton1.onClick.Invoke();
             Assert.AreEqual(RandomProcedureRoomController.ProcedureType.None, _controller.ChosenProcedure);
         }
+
+        [Test]
+        public void OnMarionetteChoiceClicked_DisplaysEffectiveStatsModifiedByTraitsAndTrinkets()
+        {
+            var statPerf = ScriptableObject.CreateInstance<TraitData>();
+            statPerf.traitId = "P_AtkPlus12";
+            statPerf.traitType = TraitType.Perfection;
+            statPerf.effectStrategies = new List<TraitEffectStrategy>
+            {
+                new Nevergreen.Combat.StatModifierTraitStrategy
+                {
+                    targetStat = StatTarget.Attack,
+                    amplitudeType = Nevergreen.Combat.AmplitudeType.Flat,
+                    amount = 12
+                }
+            };
+            _objectsToCleanUp.Add(statPerf);
+            _member1.perfections.Add(statPerf);
+
+            int expectedAtk = _member1.character.GetStatsForLevel(_member1.currentLevel).attack + 12;
+
+            _controller.OnProcedure1Clicked();
+            _controller.OnMarionetteChoiceClicked(0);
+
+            StringAssert.Contains($"Attack: {expectedAtk}", _coreStatsText.text);
+        }
     }
 }
 

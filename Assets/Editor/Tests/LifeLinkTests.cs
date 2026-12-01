@@ -101,5 +101,42 @@ namespace Nevergreen.Tests
             Assert.AreEqual(LifeState.Alive, _weaver1.state);
             Assert.AreEqual(25, _weaver1.currentHP);
         }
+
+        [Test]
+        public void EndRound_WithLifeLink_ScalesReviveHealFromEffectiveMaxHP()
+        {
+            var perf = ScriptableObject.CreateInstance<TraitData>();
+            perf.traitId = "P_HP_100";
+            perf.traitType = TraitType.Perfection;
+            perf.effectStrategies = new List<TraitEffectStrategy>
+            {
+                new StatModifierTraitStrategy
+                {
+                    targetStat = StatTarget.MaxHP,
+                    amplitudeType = AmplitudeType.Flat,
+                    amount = 100
+                }
+            };
+            _weaver1.activeTraits.Add(new TraitInstance(perf, _weaver1, _battleSystem));
+            _weaver1.currentHP = 200; // Effective MaxHP = 200
+
+            var lifeLink1 = new LifeLinkStatusInstance(_battleSystem, 25, 999);
+            _weaver1.AddStatus(lifeLink1);
+            var lifeLink2 = new LifeLinkStatusInstance(_battleSystem, 25, 999);
+            _weaver2.AddStatus(lifeLink2);
+
+            _weaver1.TakeDamage(200);
+            Assert.AreEqual(LifeState.Downed, _weaver1.state);
+
+            var endRoundMethod = typeof(BattleSystem).GetMethod("EndRound", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var enumerator = (IEnumerator)endRoundMethod.Invoke(_battleSystem, null);
+            enumerator.MoveNext();
+
+            Assert.AreEqual(LifeState.Alive, _weaver1.state);
+            // 25% of 200 effective MaxHP = 50
+            Assert.AreEqual(50, _weaver1.currentHP, "Life Link revive heal should scale off effective MaxHP.");
+
+            ScriptableObject.DestroyImmediate(perf);
+        }
     }
 }

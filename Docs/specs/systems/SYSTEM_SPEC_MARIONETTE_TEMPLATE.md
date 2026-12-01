@@ -14,8 +14,8 @@ Define the baseline data model and runtime state management for player-controlle
 - Out of scope: The procedural generation logic (handled by `MarionetteGenerator`), and UI layout of the character sheet.
 
 ## Source of Truth
-- Code: `Assets/Scripts/Data/PartyMemberInfo.cs` (`Nevergreen.Data.PartyMemberInfo`), `Assets/Scripts/Data/CharacterData.cs` (`Nevergreen.Data.CharacterData`)
-- Tests: `Assets/Editor/Tests/TraitTests.cs` (verifying trait capacity limits and uniqueness logic within `PartyMemberInfo`), `Assets/Editor/Tests/SaveManagerTests.cs` (verifying marionette serialization).
+- Code: `Assets/Scripts/Data/PartyMemberInfo.cs` (`Nevergreen.Data.PartyMemberInfo`), `Assets/Scripts/Data/CharacterData.cs` (`Nevergreen.Data.CharacterData`), `Assets/Scripts/Combat/PartyMemberStatCalculator.cs` (`Nevergreen.Combat.PartyMemberStatCalculator`)
+- Tests: `Assets/Editor/Tests/TraitTests.cs` (verifying trait capacity limits and uniqueness logic within `PartyMemberInfo`), `Assets/Editor/Tests/PartyMemberStatCalculatorTests.cs` (verifying out-of-combat effective stat resolution and HP clamping), `Assets/Editor/Tests/SaveManagerTests.cs` (verifying marionette serialization).
 - Design: https://docs.google.com/document/d/1DN-fIr9PG38hDRrMWJ5NrbWfTY-V7gf5Dz2cwSw3qUo/edit?tab=t.0 (sections: Marionettes, Marionette Classes, Stats, Skills)
 - Data: `Assets/Data/Characters/`
 - Issue/ADR: None.
@@ -26,7 +26,9 @@ Define the baseline data model and runtime state management for player-controlle
 - Track persistent health using `currentHP` (active state) and `preCombatHP` (state at start of combat to guard against save manipulation).
 - Provide capacity-guarded trait slots using `TryAddTrait` and `RemoveTrait` methods.
 - Enforce unique trait constraints (by ID) and capacity limits configured globally in `GlobalConfig` (e.g. `maxPerfections` and `maxImperfections`).
-- Invariant: Base stats configured in `StatBlockData` must be non-negative (`[Min(0)]` / `[Range(0, 300)]`). During combat, all runtime effective stats are floored at 0 (and `maxHP` floored at 1); see [MECHANIC_SPEC_STATUS_BUFF_DEBUFF](../mechanics/MECHANIC_SPEC_STATUS_BUFF_DEBUFF.md).
+- Expose out-of-combat effective stats (all 12 stats modified by active Perfections, Imperfections, and equipped Trinkets, with Defense/Dodge caps) via `PartyMemberStatCalculator.GetEffectiveStats` and `GetEffectiveMaxHP` alongside raw level stat lookup via `CharacterData.GetStatsForLevel`.
+- Automatically clamp `currentHP` to effective `maxHP` (resetting to `null` when at or above effective `maxHP`) via `PartyMemberStatCalculator.ClampCurrentHP` whenever traits or trinkets are added, equipped, removed, or unequipped.
+- Invariant: Base stats configured in `StatBlockData` must be non-negative (`[Min(0)]` / `[Range(0, 300)]`). Both in and out of combat, all runtime effective stats are floored at 0 (and `maxHP` floored at 1); see [MECHANIC_SPEC_STATUS_BUFF_DEBUFF](../mechanics/MECHANIC_SPEC_STATUS_BUFF_DEBUFF.md).
 
 ## Data Model
 - Entity/component/object:
