@@ -21,7 +21,8 @@ Provides equippable items (Trinkets) that grant passive stat modifications and d
 - Code: `Assets/Scripts/Data/Trinkets/TrinketEffectStrategy.cs` (Strategy base class)
 - Code: `Assets/Scripts/Combat/TrinketInstance.cs` (Runtime instance wrapper)
 - Code: `Assets/Scripts/Data/TrinketDatabase.cs` (Trinket database registry)
-- Tests: `Assets/Editor/Tests/TrinketTests.cs` (Unit test suite)
+- Code: `Assets/Scripts/UI/MarionetteSelectionController.cs` (Trinket transfer on marionette replacement)
+- Tests: `Assets/Editor/Tests/TrinketTests.cs` (Unit test suite), `Assets/Editor/Tests/MarionetteSelectionControllerTests.cs` (Marionette replacement trinket transfer tests)
 - Data: `Assets/Data/Trinket/` (ScriptableObject assets)
 
 ## Responsibilities
@@ -29,6 +30,7 @@ Provides equippable items (Trinkets) that grant passive stat modifications and d
 - Instantiate runtime `TrinketInstance` objects during character combat initialization.
 - Hook into `BattleSystem` events (`OnBeforeDamageCalculation`, `OnBeforeDamageCalculationPerTarget`) to dynamically alter combat resolution via `SkillContext`.
 - Aggregate flat and percentage-based stat modifiers into `CombatStats` during `CombatCharacter.GetEffectiveStats()`.
+- Transfer all removable equipped trinkets (slot positions kept) from a replaced marionette to its replacement on the Marionette Selection screen; cursed trinkets (`cannotBeRemoved`) are not transferred and are lost with the replaced marionette.
 
 ## Data Model
 - `TrinketData`: ScriptableObject containing `trinketId` (string), `displayName` (string), `description` (string), `cannotBeRemoved` (bool), and `effectStrategies` (`List<TrinketEffectStrategy>`).
@@ -76,7 +78,7 @@ Provides equippable items (Trinkets) that grant passive stat modifications and d
 - Traces/profilers: Standard Unity Profiler markers on `BattleSystem.ExecuteSkill`.
 
 ## Acceptance Tests
-- Automated: `Assets/Editor/Tests/TrinketTests.cs` (19 passing EditMode unit tests verifying capacity caps, uniqueness, cursed locks, stat calculations, skill context mutations, status application, burst compression, resistance bypass, AOE targeting expansion, and edge cases).
+- Automated: `Assets/Editor/Tests/TrinketTests.cs` (19 passing EditMode unit tests verifying capacity caps, uniqueness, cursed locks, stat calculations, skill context mutations, status application, burst compression, resistance bypass, AOE targeting expansion, and edge cases), `Assets/Editor/Tests/MarionetteSelectionControllerTests.cs` (EditMode tests verifying removable trinket transfer, slot-layout preservation, cursed trinket exclusion, independent list copying, and empty-slot behavior during marionette replacement).
 - Playtest: Equip trinkets in Party Management UI, enter combat, and verify tooltips and damage/heal/status calculations reflect equipped trinkets.
 
 ## Missing Evidence

@@ -10,7 +10,7 @@ namespace Nevergreen.UI
 {
     /// <summary>
     /// UI Controller for the Marionette Selection screen.
-    /// Allows swapping a chosen Marionette into the active party.
+    /// Allows swapping a chosen Marionette into the active party and transfers removable equipped trinkets from the replaced Marionette.
     /// </summary>
     public class MarionetteSelectionController : MonoBehaviour
     {
@@ -392,6 +392,7 @@ namespace Nevergreen.UI
 
             if (_selectedPartyMemberIndex < party.Count)
             {
+                TransferEquippedTrinkets(party[_selectedPartyMemberIndex], newPartyMember);
                 party[_selectedPartyMemberIndex] = newPartyMember;
             }
             else
@@ -400,6 +401,20 @@ namespace Nevergreen.UI
             }
 
             CompleteRoom();
+        }
+
+        private static void TransferEquippedTrinkets(PartyMemberInfo from, PartyMemberInfo to)
+        {
+            if (from == null || to == null || from.equippedTrinkets == null) return;
+
+            var transferred = new List<TrinketData>(from.equippedTrinkets.Count);
+            foreach (var trinket in from.equippedTrinkets)
+            {
+                transferred.Add(trinket != null && !trinket.cannotBeRemoved ? trinket : null);
+            }
+
+            to.equippedTrinkets = transferred;
+            PartyMemberStatCalculator.ClampCurrentHP(to);
         }
 
         private void OnSkipClicked()

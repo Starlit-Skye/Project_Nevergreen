@@ -1,36 +1,30 @@
-# Task: Full Effective Stat Reading & Out-of-Combat / In-Combat Refactor
+# Task: Transfer Equipped Trinkets on Marionette Replacement
 
 ## Checklist
-- [x] **1. Core Stat Calculation & HP Clamping**
-  - [x] Extract `CombatCharacter.ApplyStatModifiers` and fix full-HP (`currentHP == null`) initialization in `CombatCharacter.Initialize`
-  - [x] Add `PartyMemberStatCalculator.GetEffectiveStats` and `ClampCurrentHP`, and delegate `GetEffectiveMaxHP`
-  - [x] Call `PartyMemberStatCalculator.ClampCurrentHP` in `PartyMemberInfo` (`TryEquipTrinket`, `TryUnequipTrinket`, `TryAddTrait`, `RemoveTrait`)
-- [x] **2. Out-of-Combat Room Mechanics, UI Panels & Debug Utility**
-  - [x] `MarionetteHealChoiceController.cs` (effective Max HP + defensive display clamp)
-  - [x] `SafeRoomController.cs` (effective Max HP)
-  - [x] `MuralRoomController.cs` (effective Max HP)
-  - [x] `RubblesEventController.cs` (effective Max HP)
-  - [x] `RerollPerfectionsRoomController.cs` (defensive display clamp + `ClampCurrentHP`)
-  - [x] `PartyManagementPanelController.cs` (full 12 effective stats)
-  - [x] `MarionetteSelectionController.cs` (full 12 effective stats)
-  - [x] `RandomProcedureRoomController.cs` (full 12 effective stats)
-  - [x] `EditorDebugUtility.cs` (effective Max HP)
-- [x] **3. In-Combat Max-HP Mechanics Migration**
-  - [x] `BattleSystem.cs` (Life Link revive)
-  - [x] `CharacterLifecycleManager.cs` (Pile creation HP after clearing statuses)
-  - [x] `SelfDamageEffect.cs` (percentage Max HP self-damage)
-  - [x] `SelfDamageOnAttackTrinketStrategy.cs` (percentage Max HP self-damage trinket)
-  - [x] `HealthCondition.cs` (AI HP% condition)
-- [x] **4. Specification Update**
-  - [x] Update `Docs/specs/systems/SYSTEM_SPEC_MARIONETTE_TEMPLATE.md`
-- [x] **5. Unit Tests**
-  - [x] Extend `PartyMemberStatCalculatorTests.cs` (all 12 stats, caps, clamping, FirstRound, combat parity, full-HP combat entry)
-  - [x] Add/update out-of-combat controller tests (`PartyManagementPanelTests`, `MarionetteSelectionControllerTests`, `RandomProcedureRoomControllerTests`, `SafeRoomControllerTests`, `RoomEffectTests`, `MuralRoomControllerTests`, `RubblesEventControllerTests`)
-  - [x] Add/update in-combat tests (Life Link, Pile Creation, Self-Damage skill & trinket, `HealthCondition`)
-- [x] **6. Verification**
-  - [x] Refresh assets, check console logs for compilation errors, and run all relevant EditMode test suites
+- [x] **1. Implement Trinket Transfer in `MarionetteSelectionController`**
+  - [x] Add `TransferEquippedTrinkets(PartyMemberInfo from, PartyMemberInfo to)` copying removable trinkets (`!trinket.cannotBeRemoved`) slot-by-slot into a new list (leaving `null` for empty/cursed slots) and calling `PartyMemberStatCalculator.ClampCurrentHP(to)`
+  - [x] Invoke `TransferEquippedTrinkets` in `OnConfirmClicked()` when replacing an existing party member
+  - [x] Update class summary comment
+- [x] **2. Add EditMode Unit Tests in `MarionetteSelectionControllerTests`**
+  - [x] Transfer all removable trinkets (`[A, B]` -> `[A, B]`)
+  - [x] Preserve slot layout with null gap (`[null, B]` -> `[null, B]`)
+  - [x] Exclude cursed trinkets (`[cursedA, normalB]` -> `[null, normalB]`)
+  - [x] Outgoing with only cursed trinkets leaves no active trinkets on replacement
+  - [x] Transferred list is an independent `List<TrinketData>` instance
+  - [x] Replacing member with no trinkets leaves replacement with no trinkets
+  - [x] Filling empty slot adds replacement without trinkets
+- [x] **3. Update System Specifications**
+  - [x] `Docs/specs/systems/SYSTEM_SPEC_TRINKETS.md`
+  - [x] `Docs/specs/systems/SYSTEM_SPEC_MARIONETTE_GENERATION.md`
+  - [x] `Docs/specs/systems/SYSTEM_SPEC_MARIONETTE_TEMPLATE.md`
+- [x] **4. Verification**
+  - [x] Refresh Unity AssetDatabase and check console logs for errors/warnings
+  - [x] Run `MarionetteSelectionControllerTests` and `TrinketTests` (EditMode)
+  - [x] Document results in Review section below
 
 ## Review
-- **Single Source of Truth**: Extracted `CombatCharacter.ApplyStatModifiers` so both `CombatCharacter.GetEffectiveStats()` and `PartyMemberStatCalculator.GetEffectiveStats()` share identical 12-stat rounding, floor clamping (`maxHP >= 1`, others `>= 0`), and `CombatConfig` Defense/Dodge cap enforcement while leaving raw stat access (`CharacterData.GetStatsForLevel`, `CombatCharacter.baseStats`) intact.
-- **Full-HP & Clamping Consistency**: Fixed `CombatCharacter.Initialize` so full-HP (`currentHP == null`) player units spawn at effective `maxHP` after traits/trinkets activate, wired `PartyMemberStatCalculator.ClampCurrentHP` into `PartyMemberInfo` trait/trinket mutation methods, and added defensive `Mathf.Min` clamping in out-of-combat HP UIs.
-- **Verification**: Full Unity EditMode test suite passed (`824 / 824` passed, `0` failed).
+- **Implementation**: Added `MarionetteSelectionController.TransferEquippedTrinkets(PartyMemberInfo from, PartyMemberInfo to)` called inside `OnConfirmClicked()` when replacing an existing party slot (`_selectedPartyMemberIndex < party.Count`). It builds a new slot-preserving `List<TrinketData>` containing only non-null, non-cursed (`!trinket.cannotBeRemoved`) trinkets (leaving `null` in empty/cursed slots), assigns it to the replacement, and calls `PartyMemberStatCalculator.ClampCurrentHP(to)`. Empty-slot additions, Skip, and Cecilia guards are unaffected.
+- **Verification**:
+  - `assets-refresh` compiled cleanly with zero errors or warnings in modified files.
+  - `MarionetteSelectionControllerTests` (EditMode): **13 / 13 passed** (`0` failed), including 7 new trinket-transfer tests.
+  - `TrinketTests` (EditMode): **20 / 20 passed** (`0` failed).

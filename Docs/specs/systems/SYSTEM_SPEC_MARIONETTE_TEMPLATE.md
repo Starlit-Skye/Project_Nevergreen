@@ -40,6 +40,7 @@ Define the baseline data model and runtime state management for player-controlle
     - `preCombatHP` (`int?`): Health state when entering the current room.
     - `perfections` (`List<TraitData>`): List of active perfection traits.
     - `imperfections` (`List<TraitData>`): List of active imperfection traits.
+    - `equippedTrinkets` (`List<TrinketData>`): Slot-based list of equipped trinkets (up to 2 active; empty slots may contain `null`).
 - Persistence keys: Save DTO structures serialize marionette configurations into unique string identifiers and integers (`characterId`, `level`, `equippedSkillIds`, `perfectionIds`, `imperfectionIds`) to restore state on continue.
 
 ## Event Contracts

@@ -23,12 +23,14 @@ namespace Nevergreen.Tests
         private CharacterData _charOther;
 
         private List<GameObject> _createdObjects;
+        private List<ScriptableObject> _createdAssets;
 
         [SetUp]
         public void Setup()
         {
             RunSessionManager.Clear();
             _createdObjects = new List<GameObject>();
+            _createdAssets = new List<ScriptableObject>();
 
             // Create databases & config
             _marionetteDb = ScriptableObject.CreateInstance<MarionetteDatabase>();
@@ -163,6 +165,14 @@ namespace Nevergreen.Tests
             foreach (var go in _createdObjects)
             {
                 if (go != null) Object.DestroyImmediate(go);
+            }
+
+            foreach (var asset in _createdAssets)
+            {
+                if (asset != null && !UnityEditor.EditorUtility.IsPersistent(asset))
+                {
+                    Object.DestroyImmediate(asset);
+                }
             }
 
             ScriptableObject.DestroyImmediate(_marionetteDb);
@@ -344,6 +354,164 @@ namespace Nevergreen.Tests
             StringAssert.Contains($"Speed: {expectedSpeed}", _controller.coreStatsText.text);
 
             ScriptableObject.DestroyImmediate(perf);
+        }
+
+        private TrinketData CreateMockTrinket(string id, bool cannotBeRemoved = false)
+        {
+            var trinket = ScriptableObject.CreateInstance<TrinketData>();
+            trinket.trinketId = id;
+            trinket.displayName = id;
+            trinket.cannotBeRemoved = cannotBeRemoved;
+            _createdAssets.Add(trinket);
+            return trinket;
+        }
+
+        private void ConfirmSelectionWithChoice(PartyMemberInfo choice, int partySlotIndex)
+        {
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+
+            typeof(MarionetteSelectionController).GetMethod("Start", flags).Invoke(_controller, null);
+            typeof(MarionetteSelectionController).GetField("_currentChoices", flags).SetValue(_controller, new List<PartyMemberInfo> { choice });
+            typeof(MarionetteSelectionController).GetField("_selectedChoiceIndex", flags).SetValue(_controller, 0);
+            typeof(MarionetteSelectionController).GetField("_selectedPartyMemberIndex", flags).SetValue(_controller, partySlotIndex);
+            typeof(MarionetteSelectionController).GetMethod("OnConfirmClicked", flags).Invoke(_controller, null);
+        }
+
+        [Test]
+        public void OnConfirmClicked_ReplaceMember_TransfersAllEquippedTrinkets()
+        {
+            var trinketA = CreateMockTrinket("trinket_a");
+            var trinketB = CreateMockTrinket("trinket_b");
+            var outgoing = new PartyMemberInfo
+            {
+                character = _charOther,
+                equippedTrinkets = new List<TrinketData> { trinketA, trinketB }
+            };
+            var replacement = new PartyMemberInfo { character = _charOther };
+            RunSessionManager.CurrentParty = new List<PartyMemberInfo> { outgoing };
+
+            ConfirmSelectionWithChoice(replacement, 0);
+
+            Assert.AreSame(replacement, RunSessionManager.CurrentParty[0]);
+            Assert.AreEqual(2, replacement.equippedTrinkets.Count);
+            Assert.AreSame(trinketA, replacement.equippedTrinkets[0]);
+            Assert.AreSame(trinketB, replacement.equippedTrinkets[1]);
+        }
+
+        [Test]
+        public void OnConfirmClicked_ReplaceMember_PreservesSlotLayoutWithNullGap()
+        {
+            var trinketB = CreateMockTrinket("trinket_b");
+            var outgoing = new PartyMemberInfo
+            {
+                character = _charOther,
+                equippedTrinkets = new List<TrinketData> { null, trinketB }
+            };
+            var replacement = new PartyMemberInfo { character = _charOther };
+            RunSessionManager.CurrentParty = new List<PartyMemberInfo> { outgoing };
+
+            ConfirmSelectionWithChoice(replacement, 0);
+
+            Assert.AreSame(replacement, RunSessionManager.CurrentParty[0]);
+            Assert.AreEqual(2, replacement.equippedTrinkets.Count);
+            Assert.IsNull(replacement.equippedTrinkets[0]);
+            Assert.AreSame(trinketB, replacement.equippedTrinkets[1]);
+        }
+
+        [Test]
+        public void OnConfirmClicked_ReplaceMember_DoesNotTransferCursedTrinket()
+        {
+            var cursedA = CreateMockTrinket("trinket_cursed_a", cannotBeRemoved: true);
+            var normalB = CreateMockTrinket("trinket_normal_b", cannotBeRemoved: false);
+            var outgoing = new PartyMemberInfo
+            {
+                character = _charOther,
+                equippedTrinkets = new List<TrinketData> { cursedA, normalB }
+            };
+            var replacement = new PartyMemberInfo { character = _charOther };
+            RunSessionManager.CurrentParty = new List<PartyMemberInfo> { outgoing };
+
+            ConfirmSelectionWithChoice(replacement, 0);
+
+            Assert.AreSame(replacement, RunSessionManager.CurrentParty[0]);
+            Assert.AreEqual(2, replacement.equippedTrinkets.Count);
+            Assert.IsNull(replacement.equippedTrinkets[0], "Cursed trinket should not be transferred.");
+            Assert.AreSame(normalB, replacement.equippedTrinkets[1], "Removable trinket should keep its slot.");
+        }
+
+        [Test]
+        public void OnConfirmClicked_ReplaceMember_AllCursedTrinkets_NewMemberHasNoActiveTrinkets()
+        {
+            var cursedA = CreateMockTrinket("trinket_cursed_a", cannotBeRemoved: true);
+            var cursedB = CreateMockTrinket("trinket_cursed_b", cannotBeRemoved: true);
+            var outgoing = new PartyMemberInfo
+            {
+                character = _charOther,
+                equippedTrinkets = new List<TrinketData> { cursedA, cursedB }
+            };
+            var replacement = new PartyMemberInfo { character = _charOther };
+            RunSessionManager.CurrentParty = new List<PartyMemberInfo> { outgoing };
+
+            ConfirmSelectionWithChoice(replacement, 0);
+
+            Assert.AreSame(replacement, RunSessionManager.CurrentParty[0]);
+            Assert.IsFalse(replacement.equippedTrinkets.Exists(t => t != null), "Replacement should have no active trinkets when all outgoing trinkets are cursed.");
+        }
+
+        [Test]
+        public void OnConfirmClicked_ReplaceMember_UsesIndependentListInstance()
+        {
+            var trinketA = CreateMockTrinket("trinket_a");
+            var outgoing = new PartyMemberInfo
+            {
+                character = _charOther,
+                equippedTrinkets = new List<TrinketData> { trinketA }
+            };
+            var replacement = new PartyMemberInfo { character = _charOther };
+            RunSessionManager.CurrentParty = new List<PartyMemberInfo> { outgoing };
+
+            ConfirmSelectionWithChoice(replacement, 0);
+
+            Assert.IsFalse(ReferenceEquals(outgoing.equippedTrinkets, replacement.equippedTrinkets));
+            Assert.AreEqual(1, replacement.equippedTrinkets.Count);
+            Assert.AreSame(trinketA, replacement.equippedTrinkets[0]);
+        }
+
+        [Test]
+        public void OnConfirmClicked_ReplaceMemberWithNoTrinkets_NewMemberHasNoTrinkets()
+        {
+            var outgoing = new PartyMemberInfo
+            {
+                character = _charOther,
+                equippedTrinkets = new List<TrinketData>()
+            };
+            var replacement = new PartyMemberInfo { character = _charOther };
+            RunSessionManager.CurrentParty = new List<PartyMemberInfo> { outgoing };
+
+            ConfirmSelectionWithChoice(replacement, 0);
+
+            Assert.AreSame(replacement, RunSessionManager.CurrentParty[0]);
+            Assert.AreEqual(0, replacement.equippedTrinkets.Count);
+        }
+
+        [Test]
+        public void OnConfirmClicked_EmptySlot_AddsMemberWithoutTrinkets()
+        {
+            var trinketA = CreateMockTrinket("trinket_a");
+            var existingMember = new PartyMemberInfo
+            {
+                character = _charOther,
+                equippedTrinkets = new List<TrinketData> { trinketA }
+            };
+            var addedMember = new PartyMemberInfo { character = _charOther };
+            RunSessionManager.CurrentParty = new List<PartyMemberInfo> { existingMember };
+
+            ConfirmSelectionWithChoice(addedMember, 1);
+
+            Assert.AreEqual(2, RunSessionManager.CurrentParty.Count);
+            Assert.AreSame(addedMember, RunSessionManager.CurrentParty[1]);
+            Assert.AreEqual(0, addedMember.equippedTrinkets.Count);
+            Assert.AreSame(trinketA, existingMember.equippedTrinkets[0]);
         }
     }
 }
