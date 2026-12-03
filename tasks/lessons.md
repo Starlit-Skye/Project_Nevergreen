@@ -131,3 +131,8 @@
 ### 24. Implementation Plans Must Be Created as Artifacts
 - **Pattern**: Writing an implementation plan only into chat or appending to a file like `tasks/todo.md` without presenting it in an artifact.
 - **Rule**: When instructed to create an implementation plan, ALWAYS create a structured markdown artifact in the artifact directory (`<appDataDir>\brain\<conversation-id>`) with `ArtifactMetadata` (`RequestFeedback: true`, `UserFacing: true`). This enables the user to cleanly review, comment on, and approve the plan within the UI.
+
+
+### 25. Keep Implementation Plans Strictly Scoped to the User's Request
+- **Pattern**: When asked for a focused feature (e.g. queueing simultaneous death animations as parallel steps), inventing extra abstractions (`SequenceStep`, generic string-keyed grouping APIs) and raising unrequested design questions.
+- **Rule**: Follow "Simplicity First" in planning too. Propose the smallest, most direct change using existing primitives (`ParallelStep`, `ActionStep`, `BeginBatch`/`EndBatch`) and avoid expanding scope with unrelated questions or redesigns.
