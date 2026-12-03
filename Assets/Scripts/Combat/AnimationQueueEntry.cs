@@ -126,6 +126,8 @@ namespace Nevergreen.Combat
     public class ParallelStep : IAnimationStep
     {
         public string Name { get; }
+        public bool HasStarted { get; private set; }
+        public bool HasSteps => _steps.Count > 0;
         
         public float ExpectedDuration 
         { 
@@ -158,6 +160,7 @@ namespace Nevergreen.Combat
 
         public void Start()
         {
+            HasStarted = true;
             foreach (var step in _steps)
             {
                 step.Start();
