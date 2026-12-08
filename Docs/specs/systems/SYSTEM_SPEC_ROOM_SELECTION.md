@@ -1,12 +1,12 @@
 # Room Selection and Effect Strategies System
 
-> **Owner:** Gameplay Engineering Team | **Last Updated:** 2026-08-31 | **Status:** Active
+> **Owner:** Gameplay Engineering Team | **Last Updated:** 2026-12-08 | **Status:** Active
 
 ## Purpose
 Decouple room definition and metadata from execution behavior using ScriptableObjects and polymorphic execution strategies. Centralize room probability rules within `RoomDatabase` using `RoomPoolEntry`, and implement a deferred room choice generation timing model where post-combat room UI controllers explicitly signal completion before room choices are evaluated and rendered.
 
 ## Scope
-- In scope: room metadata representation, Strategy pattern serialization via `[SerializeReference]` and `[SubclassSelector]`, centralized probability rule configuration (`RoomSelectionRule`), independent weighted random room sampling with replacement (`WeightedRoomSelector`), deferred room choice UI timing model, run session next-room persistence, bootstrap interception, and battle setup bypass.
+- In scope: room metadata representation, Strategy pattern serialization via `[SerializeReference]` and `[SubclassSelector]`, centralized probability rule configuration (`RoomSelectionRule`), weighted random room sampling without replacement (`WeightedRoomSelector`), deferred room choice UI timing model, run session next-room persistence, bootstrap interception, and battle setup bypass.
 - Out of scope: multiplayer synchronization, custom animations for selection buttons, specific combat character layout mapping.
 
 ## Source of Truth
@@ -42,7 +42,7 @@ Decouple room definition and metadata from execution behavior using ScriptableOb
 - Centralize room selection rules and weights in `RoomDatabase` using `RoomPoolEntry` pairs (combining a `RoomData` reference with a polymorphic `RoomSelectionRule`).
 - Defer room choice generation when an `OnCombatVictory` room effect is pending, allowing UI panels (e.g. Marionette selection, Theatre interaction) to complete state modifications before room choices are evaluated.
 - Evaluate selection rules dynamically against current run session state (e.g. `PartyCountRule` scaling weight inversely with party size) upon explicit room completion.
-- Perform independent weighted random sampling with replacement via `WeightedRoomSelector.SelectRooms()`.
+- Perform weighted random sampling without replacement via `WeightedRoomSelector.SelectRooms()`.
 - Maintain the next-room state across scene transitions in `RunSessionManager.NextRoomData`.
 - Intercept scene load transitions in `CombatSceneBootstrap.Start()` to handle immediate activation (`OnRoomLoaded`) and early return (bypassing combat).
 - Execute lingering strategies during continuous combat (`ContinuousCombat`) after team initialization.
@@ -96,14 +96,15 @@ Decouple room definition and metadata from execution behavior using ScriptableOb
    - **If `OnCombatVictory` is false**: `CombatUI` calls `SpawnRoomChoiceButtons()` directly.
 4. `SpawnRoomChoiceButtons()` calls `WeightedRoomSelector.SelectRooms(availableRooms, roomChoiceCount, _rng)`.
    - Selection rules evaluate against current up-to-date session state (e.g., party size *after* marionette acquisition).
-   - `WeightedRoomSelector` performs **independent weighted random sampling with replacement**.
+   - `WeightedRoomSelector` performs **weighted random sampling without replacement**; once a room is picked, it is removed from the candidate pool for the remaining choices.
    - Choice buttons are rendered in `CombatUI`.
 
 ## Determinism & Random Sampling
-- `WeightedRoomSelector.SelectRooms()` uses weighted random sampling **with replacement** (independent rolls).
-- Each choice button is rolled independently based on the candidate entries' evaluated weights.
+- `WeightedRoomSelector.SelectRooms()` uses weighted random sampling **without replacement**.
+- Each choice is rolled using the remaining candidates' evaluated weights.
+- Once picked, a room is removed from the pool for that selection screen so no room appears twice.
 - Candidates with weight <= 0 are excluded from selection.
-- Duplicate room choices can appear if rolled multiple times.
+- If fewer valid rooms exist than `roomChoiceCount`, all valid rooms are returned.
 - Uses `System.Random` instance seeded for reproducibility.
 
 ## Authority Model
@@ -128,8 +129,9 @@ Decouple room definition and metadata from execution behavior using ScriptableOb
     - `SelectRooms_ZeroWeight_ExcludesRoom`
     - `SelectRooms_NullRule_DefaultsToWeightOne`
     - `SelectRooms_HigherWeight_IsSelectedMoreOften`
-    - `SelectRooms_CanReturnDuplicates`
-    - `SelectRooms_PoolSmallerThanCount_ReturnsRequestedCount`
+    - `SelectRooms_NoDuplicates_EachRoomAppearsOnce`
+    - `SelectRooms_PoolSmallerThanCount_ReturnsAllValidRooms`
+    - `SelectRooms_ZeroWeightExcluded_ReducesResultCount`
     - `SelectRooms_EmptyPool_ReturnsEmpty`
     - `PartyCountRule_FewMarionettes_HigherWeight`
     - `PartyCountRule_FullParty_BaseWeight`

@@ -45,8 +45,8 @@ namespace Nevergreen.Data
             if (candidates.Count == 0)
                 return results;
 
-            // 2. Sample with replacement (independent rolls)
-            for (int i = 0; i < count; i++)
+            // 2. Sample without replacement
+            while (results.Count < count && candidates.Count > 0)
             {
                 float roll = (float)(rng.NextDouble() * totalWeight);
                 float accumulated = 0f;
@@ -57,8 +57,10 @@ namespace Nevergreen.Data
                     
                     if (roll <= accumulated || j == candidates.Count - 1)
                     {
-                        // Selected this room
+                        // Selected this room; remove it from the remaining pool
                         results.Add(candidates[j].room);
+                        totalWeight -= candidates[j].weight;
+                        candidates.RemoveAt(j);
                         break;
                     }
                 }

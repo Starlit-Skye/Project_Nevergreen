@@ -108,26 +108,33 @@ namespace Nevergreen.Tests
         }
 
         [Test]
-        public void SelectRooms_CanReturnDuplicates()
+        public void SelectRooms_NoDuplicates_EachRoomAppearsOnce()
         {
             var pool = new List<RoomPoolEntry>
             {
-                CreateRoomWithFixedWeight("R1", 1f) // Only one room in pool
+                CreateRoomWithFixedWeight("R1", 10f),
+                CreateRoomWithFixedWeight("R2", 5f),
+                CreateRoomWithFixedWeight("R3", 2f),
+                CreateRoomWithFixedWeight("R4", 1f)
             };
 
-            // Request 3 rooms from a pool of 1
-            var results = WeightedRoomSelector.SelectRooms(pool, 3, _rng);
+            for (int i = 0; i < 100; i++)
+            {
+                var results = WeightedRoomSelector.SelectRooms(pool, 3, _rng);
+                Assert.AreEqual(3, results.Count);
 
-            Assert.AreEqual(3, results.Count);
-            Assert.AreEqual("R1", results[0].roomId);
-            Assert.AreEqual("R1", results[1].roomId);
-            Assert.AreEqual("R1", results[2].roomId);
-            
+                var seenIds = new HashSet<string>();
+                foreach (var room in results)
+                {
+                    Assert.IsTrue(seenIds.Add(room.roomId), $"Duplicate room '{room.roomId}' returned in iteration {i}.");
+                }
+            }
+
             CleanupRooms(pool);
         }
 
         [Test]
-        public void SelectRooms_PoolSmallerThanCount_ReturnsRequestedCount()
+        public void SelectRooms_PoolSmallerThanCount_ReturnsAllValidRooms()
         {
             var pool = new List<RoomPoolEntry>
             {
@@ -135,11 +142,32 @@ namespace Nevergreen.Tests
                 CreateRoomWithFixedWeight("R2", 1f)
             };
 
-            // We can now request 5 choices from a pool of 2
+            // Request 5 choices from a pool of 2: returns all 2 distinct valid rooms
             var results = WeightedRoomSelector.SelectRooms(pool, 5, _rng);
 
-            Assert.AreEqual(5, results.Count);
-            
+            Assert.AreEqual(2, results.Count);
+            Assert.AreNotEqual(results[0].roomId, results[1].roomId);
+
+            CleanupRooms(pool);
+        }
+
+        [Test]
+        public void SelectRooms_ZeroWeightExcluded_ReducesResultCount()
+        {
+            var pool = new List<RoomPoolEntry>
+            {
+                CreateRoomWithFixedWeight("R1", 1f),
+                CreateRoomWithFixedWeight("R2", 0f),
+                CreateRoomWithFixedWeight("R3", 1f)
+            };
+
+            var results = WeightedRoomSelector.SelectRooms(pool, 3, _rng);
+
+            Assert.AreEqual(2, results.Count);
+            Assert.IsTrue(results.Exists(r => r.roomId == "R1"));
+            Assert.IsTrue(results.Exists(r => r.roomId == "R3"));
+            Assert.IsFalse(results.Exists(r => r.roomId == "R2"));
+
             CleanupRooms(pool);
         }
 
