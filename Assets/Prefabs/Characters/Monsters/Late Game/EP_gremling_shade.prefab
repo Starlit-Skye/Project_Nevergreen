@@ -233,8 +233,10 @@ MonoBehaviour:
     character: {fileID: 0}
     currentLevel: 1
     equippedSkills: []
+    unlockedSkills: []
     perfections: []
     imperfections: []
+    equippedTrinkets: []
   isStunned: 0
   skillUsesThisBattle_count: 0
 --- !u!114 &3453197642749843072
@@ -250,7 +252,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Combat.StatusEffectOnSpawn
   statusType: 10
-  duration: 3
+  duration: 2
   amplitude: 0
   amplitudeType: 0
   targetStat: 6
+  livingFragmentPrefabs: []

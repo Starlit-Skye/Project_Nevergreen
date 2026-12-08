@@ -47,7 +47,7 @@ MonoBehaviour:
       data:
         statusType: 11
         targetStat: 5
-        applicationChance: 0.7
+        applicationChance: 0.8
         amplitude: 1
         amplitudeType: 0
         duration: 1
