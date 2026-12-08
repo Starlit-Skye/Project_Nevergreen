@@ -77,7 +77,7 @@ MonoBehaviour:
     - rid: 9162808348448653389
       type: {class: FixedWeightRule, ns: Nevergreen.Data, asm: Assembly-CSharp}
       data:
-        weight: 7
+        weight: 6
     - rid: 9162808348448653390
       type: {class: PartyCountRule, ns: Nevergreen.Data, asm: Assembly-CSharp}
       data:
