@@ -18,6 +18,14 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
+    - rid: 3256086210164293708
+      type: {class: NotHasStatusCondition, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
+      data:
+        target: 2
+        statusType: 6
+        stat: 5
+        amplitudeComparison: 4
+        targetAmplitude: 1
     - rid: 4415245671264419937
       type: {class: RuleBasedBehavior, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
       data:
@@ -25,17 +33,12 @@ MonoBehaviour:
         targeting:
           rid: 4415245671264419938
         conditions:
-        - rid: 4415245671264419939
+        - rid: 3256086210164293708
         - rid: 4415245671264419940
     - rid: 4415245671264419938
       type: {class: SimpleTargeting, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
       data:
         strategy: 5
-    - rid: 4415245671264419939
-      type: {class: NotHasStatusCondition, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
-      data:
-        target: 0
-        statusType: 6
     - rid: 4415245671264419940
       type: {class: TeamCountCondition, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
       data:
