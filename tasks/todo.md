@@ -1,30 +1,27 @@
-# Task: Transfer Equipped Trinkets on Marionette Replacement
+# Task: Unique Trinkets per Shop Visit
 
 ## Checklist
-- [x] **1. Implement Trinket Transfer in `MarionetteSelectionController`**
-  - [x] Add `TransferEquippedTrinkets(PartyMemberInfo from, PartyMemberInfo to)` copying removable trinkets (`!trinket.cannotBeRemoved`) slot-by-slot into a new list (leaving `null` for empty/cursed slots) and calling `PartyMemberStatCalculator.ClampCurrentHP(to)`
-  - [x] Invoke `TransferEquippedTrinkets` in `OnConfirmClicked()` when replacing an existing party member
-  - [x] Update class summary comment
-- [x] **2. Add EditMode Unit Tests in `MarionetteSelectionControllerTests`**
-  - [x] Transfer all removable trinkets (`[A, B]` -> `[A, B]`)
-  - [x] Preserve slot layout with null gap (`[null, B]` -> `[null, B]`)
-  - [x] Exclude cursed trinkets (`[cursedA, normalB]` -> `[null, normalB]`)
-  - [x] Outgoing with only cursed trinkets leaves no active trinkets on replacement
-  - [x] Transferred list is an independent `List<TrinketData>` instance
-  - [x] Replacing member with no trinkets leaves replacement with no trinkets
-  - [x] Filling empty slot adds replacement without trinkets
-- [x] **3. Update System Specifications**
+- [x] **1. Update `ShopUIController` trinket selection**
+  - [x] Build per-shop local working copies of `db.CommonTrinkets` and `db.UncommonTrinkets` (skipping nulls) in `ShopUIController.Initialize`
+  - [x] Extract `TryDrawTrinket(...)` using effective tier weights (`0` when a tier's working pool is empty), bidirectional tier fallback, and `RemoveAt` so each trinket appears at most once per shop visit
+  - [x] Preserve existing `"SOLD OUT"` display when both pools are exhausted
+- [x] **2. Add EditMode Unit Tests in `ShopTrinketPoolTests`**
+  - [x] No duplicate trinkets across 6 slots over 20 seeds
+  - [x] Remaining slots display `"SOLD OUT"` without duplicates when pools are exhausted
+  - [x] Fallback from empty common pool to uncommon tier (with uncommon costs)
+  - [x] Fallback from empty uncommon pool to common tier (with common costs)
+  - [x] `TrinketDatabase` pools are not mutated
+  - [x] Tier weight distribution respected while both pools are non-empty
+- [x] **3. Update System Specification**
   - [x] `Docs/specs/systems/SYSTEM_SPEC_TRINKETS.md`
-  - [x] `Docs/specs/systems/SYSTEM_SPEC_MARIONETTE_GENERATION.md`
-  - [x] `Docs/specs/systems/SYSTEM_SPEC_MARIONETTE_TEMPLATE.md`
 - [x] **4. Verification**
-  - [x] Refresh Unity AssetDatabase and check console logs for errors/warnings
-  - [x] Run `MarionetteSelectionControllerTests` and `TrinketTests` (EditMode)
+  - [x] Refresh Unity AssetDatabase and verify clean compilation
+  - [x] Run `ShopTrinketPoolTests` and `TrinketTests` (EditMode)
   - [x] Document results in Review section below
 
 ## Review
-- **Implementation**: Added `MarionetteSelectionController.TransferEquippedTrinkets(PartyMemberInfo from, PartyMemberInfo to)` called inside `OnConfirmClicked()` when replacing an existing party slot (`_selectedPartyMemberIndex < party.Count`). It builds a new slot-preserving `List<TrinketData>` containing only non-null, non-cursed (`!trinket.cannotBeRemoved`) trinkets (leaving `null` in empty/cursed slots), assigns it to the replacement, and calls `PartyMemberStatCalculator.ClampCurrentHP(to)`. Empty-slot additions, Skip, and Cecilia guards are unaffected.
+- **Implementation**: Updated `ShopUIController.Initialize` to copy non-null entries from `TrinketDatabase.CommonTrinkets` and `TrinketDatabase.UncommonTrinkets` into local working lists per shop visit, and added `private static bool TryDrawTrinket(...)` which applies tier weights across non-empty pools, falls back bidirectionally when a tier is exhausted, and removes each selected trinket via `RemoveAt`. Exhausted shops keep the existing `"SOLD OUT"` behavior. `ShopRoomEffectStrategy.cs` and `ShopUI.prefab` required no changes.
 - **Verification**:
-  - `assets-refresh` compiled cleanly with zero errors or warnings in modified files.
-  - `MarionetteSelectionControllerTests` (EditMode): **13 / 13 passed** (`0` failed), including 7 new trinket-transfer tests.
+  - `assets-refresh` compiled cleanly with zero script errors.
+  - `ShopTrinketPoolTests` (EditMode): **6 / 6 passed** (`0` failed).
   - `TrinketTests` (EditMode): **20 / 20 passed** (`0` failed).

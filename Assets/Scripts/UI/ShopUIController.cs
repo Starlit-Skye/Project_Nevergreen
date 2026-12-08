@@ -45,34 +45,48 @@ namespace Nevergreen.UI
             slotCosts.Clear();
             slotPurchased.Clear();
 
+            var db = GameDatabase.Instance != null ? GameDatabase.Instance.TrinketDatabase : null;
+            var availableCommon = new List<TrinketData>();
+            var availableUncommon = new List<TrinketData>();
+
+            if (db != null)
+            {
+                if (db.CommonTrinkets != null)
+                {
+                    foreach (var trinket in db.CommonTrinkets)
+                    {
+                        if (trinket != null) availableCommon.Add(trinket);
+                    }
+                }
+
+                if (db.UncommonTrinkets != null)
+                {
+                    foreach (var trinket in db.UncommonTrinkets)
+                    {
+                        if (trinket != null) availableUncommon.Add(trinket);
+                    }
+                }
+            }
+
             // Populate the shop slots
             for (int i = 0; i < shopSlots.Count; i++)
             {
                 if (i >= priceTexts.Count) break;
 
-                // 1. Two-stage tier roll
-                float totalWeight = commonTrinketWeight + uncommonTrinketWeight;
-                float roll = Random.Range(0f, totalWeight);
-                bool isCommon = roll <= commonTrinketWeight;
-
-                var db = GameDatabase.Instance.TrinketDatabase;
                 TrinketData selectedTrinket = null;
                 int cost = 0;
 
-                if (isCommon && db.CommonTrinkets.Count > 0)
+                if (TryDrawTrinket(
+                    availableCommon,
+                    availableUncommon,
+                    commonTrinketWeight,
+                    uncommonTrinketWeight,
+                    out selectedTrinket,
+                    out bool isCommon))
                 {
-                    selectedTrinket = db.CommonTrinkets[Random.Range(0, db.CommonTrinkets.Count)];
-                    cost = Random.Range(minCostCommon, maxCostCommon + 1);
-                }
-                else if (!isCommon && db.UncommonTrinkets.Count > 0)
-                {
-                    selectedTrinket = db.UncommonTrinkets[Random.Range(0, db.UncommonTrinkets.Count)];
-                    cost = Random.Range(minCostUncommon, maxCostUncommon + 1);
-                }
-                else if (db.CommonTrinkets.Count > 0) // Fallback if preferred tier is empty
-                {
-                    selectedTrinket = db.CommonTrinkets[Random.Range(0, db.CommonTrinkets.Count)];
-                    cost = Random.Range(minCostCommon, maxCostCommon + 1);
+                    cost = isCommon
+                        ? Random.Range(minCostCommon, maxCostCommon + 1)
+                        : Random.Range(minCostUncommon, maxCostUncommon + 1);
                 }
 
                 if (selectedTrinket != null)
@@ -95,6 +109,48 @@ namespace Nevergreen.UI
             }
 
             RefreshEquipPanels(activeParty);
+        }
+
+        private static bool TryDrawTrinket(
+            List<TrinketData> availableCommon,
+            List<TrinketData> availableUncommon,
+            float commonTrinketWeight,
+            float uncommonTrinketWeight,
+            out TrinketData selectedTrinket,
+            out bool isCommon)
+        {
+            float effectiveCommonWeight = availableCommon.Count > 0 ? Mathf.Max(0f, commonTrinketWeight) : 0f;
+            float effectiveUncommonWeight = availableUncommon.Count > 0 ? Mathf.Max(0f, uncommonTrinketWeight) : 0f;
+            float totalWeight = effectiveCommonWeight + effectiveUncommonWeight;
+
+            if (totalWeight <= 0f)
+            {
+                if (availableCommon.Count > 0)
+                {
+                    isCommon = true;
+                }
+                else if (availableUncommon.Count > 0)
+                {
+                    isCommon = false;
+                }
+                else
+                {
+                    selectedTrinket = null;
+                    isCommon = false;
+                    return false;
+                }
+            }
+            else
+            {
+                float roll = Random.Range(0f, totalWeight);
+                isCommon = effectiveCommonWeight > 0f && (effectiveUncommonWeight <= 0f || roll <= effectiveCommonWeight);
+            }
+
+            List<TrinketData> pool = isCommon ? availableCommon : availableUncommon;
+            int index = Random.Range(0, pool.Count);
+            selectedTrinket = pool[index];
+            pool.RemoveAt(index);
+            return true;
         }
 
         public bool CanAfford(int shopSlotIndex)
