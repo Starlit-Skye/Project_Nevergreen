@@ -15,7 +15,7 @@ MonoBehaviour:
   mainMixer: {fileID: 24100000, guid: 2f368c19fdb62884ba59462606484c31, type: 2}
   masterVolume: 1
   bgmVolume: 1
-  sfxVolume: 1
+  sfxVolume: 0.7
   defaultMainMenuMusic: {fileID: 8300000, guid: 028509113afac2d40b8b75e72b8348ee, type: 3}
   defaultExplorationMusic: {fileID: 8300000, guid: 49a7f8b778221fb409cb637176c48191, type: 3}
   defaultBattleMusic: {fileID: 8300000, guid: 567d3c230035be24e9943642cfab2163, type: 3}
