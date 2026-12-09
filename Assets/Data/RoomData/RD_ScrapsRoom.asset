@@ -24,6 +24,6 @@ MonoBehaviour:
     - rid: 7076121741356957771
       type: {class: ScrapsRewardRoomEffectStrategy, ns: Nevergreen.Data, asm: Assembly-CSharp}
       data:
-        minScraps: 15
-        maxScraps: 30
+        minScraps: 20
+        maxScraps: 35
         scrapsRewardUiPrefab: {fileID: 3729592700914275890, guid: 357dbbc60b9aa9d4e88f7ed548da607e, type: 3}

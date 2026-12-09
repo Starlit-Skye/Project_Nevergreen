@@ -25,7 +25,7 @@ MonoBehaviour:
       type: {class: TreasureRoomEffectStrategy, ns: Nevergreen.Data, asm: Assembly-CSharp}
       data:
         minScraps: 20
-        maxScraps: 30
+        maxScraps: 35
         minParts: 2
         maxParts: 3
         commonTrinketWeight: 70
