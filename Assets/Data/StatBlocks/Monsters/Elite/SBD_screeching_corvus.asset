@@ -17,7 +17,7 @@ MonoBehaviour:
   critChance: 0
   maxHP: 100
   defense: 0
-  dodge: 40
+  dodge: 30
   speed: 7
   bleedResist: 20
   blightResist: 60

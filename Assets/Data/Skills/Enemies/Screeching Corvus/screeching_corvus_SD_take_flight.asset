@@ -44,7 +44,7 @@ MonoBehaviour:
         statusType: 5
         targetStat: 3
         applicationChance: 100
-        amplitude: 40
+        amplitude: 50
         amplitudeType: 2
         duration: 3
         ignoreMiss: 1
