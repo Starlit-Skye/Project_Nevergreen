@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75a7e4265684ff44399b553b770e156a, type: 3}
+  m_Name: TUT_C_05
+  m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.TutorialPopUpData
+  id: TUT_C_05
+  title: Piles
+  text: "Marionettes and most enemies leave a pile behind when eliminated. Piles
+    temporarily maintains the party\u2019s formation and will go away on their own.
+    It is possible to attack piles to destroy them faster, or use pile clearing skills
+    that some marionettes possess. Enemies and marionettes eliminated by a critical
+    attack do not leave a pile."
