@@ -14,12 +14,9 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
   - `TutorialIds` canonical string constants matching assets under `Assets/Data/Tutorial Popup/`.
   - `TutorialPopupManager` persistent `DontDestroyOnLoad` singleton handling event subscriptions, FIFO queueing, animation/input-control gating, centered UI instantiation, and profile-level seen tracking.
   - `TutorialUIController` popup prefab controller populating title/body text and handling dismissal.
-  - Profile persistence via `SaveManager` (`ProfileSaveDataDTO.seenTutorialIds`) and `TutorialPopupManager.SeenTutorialIds`.
-  - 9 supported event triggers (`TUT_C_01`–`TUT_C_06`, `TUT_E_02`, `TUT_E_03`, `TUT_E_06`).
-- Out of scope (For Future Steps — missing upstream events/counters):
-  - `TUT_E_01` (first marionette selection — awaiting selection-open / room-entered event).
-  - `TUT_E_04` (marionette selection on 2nd run — awaiting run counter + selection event).
-  - `TUT_E_05` (after 2 battles in mid run — awaiting per-tier battle counter).
+  - Profile persistence via `SaveManager` (`ProfileSaveDataDTO.seenTutorialIds`, `ProfileSaveDataDTO.runCount`) and `TutorialPopupManager.SeenTutorialIds`.
+  - All 12 event triggers (`TUT_C_01`–`TUT_C_06`, `TUT_E_01`–`TUT_E_06`).
+- Out of scope:
   - Prefab authoring, scene object placement, and settings reset toggle.
 
 ## Source of Truth
@@ -28,7 +25,10 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
   - `Assets/Scripts/Data/TutorialIds.cs`
   - `Assets/Scripts/UI/TutorialPopupManager.cs`
   - `Assets/Scripts/UI/TutorialUIController.cs`
-  - `Assets/Scripts/Data/SaveManager.cs` (`ProfileSaveDataDTO.seenTutorialIds`, `SaveProfile`)
+  - `Assets/Scripts/Data/SaveManager.cs` (`ProfileSaveDataDTO.seenTutorialIds`, `ProfileSaveDataDTO.runCount`, `GetRunCount`, `IncrementRunCount`, `SaveProfile`)
+  - `Assets/Scripts/Data/CombatConfig.cs` (`GetStartRoomForTier`)
+  - `Assets/Scripts/UI/MarionetteSelectionController.cs` (`OnSelectionOpened`)
+  - `Assets/Scripts/UI/CeciliaSkillSelectController.cs` (increments run count on new run)
   - `Assets/Scripts/Prototype/CombatSceneBootstrap.cs` (`InitializeBattle`)
 - Tests: `Assets/Editor/Tests/TutorialPopupManagerTests.cs`
 - Data: `Assets/Data/Tutorial Popup/TUT_*.asset`
@@ -43,7 +43,7 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
 
 ## Data Model
 - `TutorialPopUpData` (ScriptableObject): `id` (`string`), `title` (`string`), `text` (`string`).
-- `ProfileSaveDataDTO.seenTutorialIds` (`List<string>`): serialized into `profile.dat` alongside `bossChances`.
+- `ProfileSaveDataDTO.seenTutorialIds` (`List<string>`) and `ProfileSaveDataDTO.runCount` (`int`): serialized into `profile.dat` alongside `bossChances`.
 - `TutorialPopupManager.SeenTutorialIds` (`IReadOnlyCollection<string>`): loaded from `SaveManager.LoadProfile()` in `Awake()`. `SaveManager.SaveProfile()` reads from `TutorialPopupManager.Instance.SeenTutorialIds` when active, or preserves existing disk entries from `LoadProfile()` when no manager instance exists.
 
 ## Trigger Contracts
@@ -56,8 +56,11 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
 | `TUT_C_04` | Party Management | `BattleSystem.OnBattleEnded(Victory)` -> `RunSessionManager.RoomComplete` | Victory recorded with party count == `2`; shown when room selection appears. |
 | `TUT_C_05` | Piles | `CombatCharacter.OnStateChanged` | Any character enters `LifeState.Pile` and at least one enemy in `BattleSystem.EnemyTeam` is still `IsAlive`. |
 | `TUT_C_06` | Exhaustion | `RunSessionManager.OnExhaustionChanged` | `ExhaustionLimit > 0` and `ExhaustionRound * 4 >= ExhaustionLimit * 3` (75%). |
+| `TUT_E_01` | Focus on Damage | `MarionetteSelectionController.OnSelectionOpened` | First marionette selection screen opened. |
 | `TUT_E_02` | Sustain Your Party | `RunSessionManager.RoomComplete` | `RunSessionManager.IsHealRoom(CurrentRoomData)` is `true`. |
 | `TUT_E_03` | Chart Your Course Carefully | `BattleSystem.OnBattleEnded(Victory)` -> `RunSessionManager.RoomComplete` | Victory recorded with party count == `4`; shown when room selection appears. |
+| `TUT_E_04` | Experiment with Your Party Composition | `MarionetteSelectionController.OnSelectionOpened` | `SaveManager.GetRunCount() >= 2`. |
+| `TUT_E_05` | High Threat Targets | `BattleSystem.OnBattleStarted` | `RunSessionManager.RoomProgression >= CombatConfig.GetStartRoomForTier(EnemyEncounterTier.MidGame) + 2` (start of combat after 2 mid-game rooms). |
 | `TUT_E_06` | Status Effects | `CombatCharacter.OnStatusApplied` | Any status applied with `succeeded == true`. |
 
 ## Timing Model
@@ -86,7 +89,7 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
 - Defeat during combat: Clears pending victory state and unshown combat queue so combat tutorials do not appear over the defeat screen.
 
 ## Acceptance Tests
-- Automated (`Assets/Editor/Tests/TutorialPopupManagerTests.cs`, 15 EditMode tests):
+- Automated (`Assets/Editor/Tests/TutorialPopupManagerTests.cs`, 19 EditMode tests; `Assets/Editor/Tests/SaveManagerTests.cs`, 17 EditMode tests):
   - Unknown ID ignored; valid ID instantiates centered popup with populated title/body; seen-once enforcement; FIFO ordering.
   - All 9 trigger conditions and negative boundary cases (above 50% HP, non-Cecilia damage, resisted status, <75% exhaustion, limit == 0, non-heal room, party counts 1/2/4, defeat).
   - Victory triggers deferred until `RunSessionManager.RoomComplete`.

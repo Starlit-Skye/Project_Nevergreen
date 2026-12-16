@@ -65,6 +65,7 @@ namespace Nevergreen.UI
 
             RunSessionManager.OnExhaustionChanged += HandleExhaustionChanged;
             RunSessionManager.RoomComplete += HandleRoomComplete;
+            MarionetteSelectionController.OnSelectionOpened += HandleMarionetteSelectionOpened;
             SceneManager.sceneUnloaded += HandleSceneUnloaded;
         }
 
@@ -72,6 +73,7 @@ namespace Nevergreen.UI
         {
             RunSessionManager.OnExhaustionChanged -= HandleExhaustionChanged;
             RunSessionManager.RoomComplete -= HandleRoomComplete;
+            MarionetteSelectionController.OnSelectionOpened -= HandleMarionetteSelectionOpened;
             SceneManager.sceneUnloaded -= HandleSceneUnloaded;
         }
 
@@ -419,6 +421,16 @@ namespace Nevergreen.UI
             }
         }
 
+        private void HandleMarionetteSelectionOpened()
+        {
+            RequestTutorial(TutorialIds.FocusOnDamage);
+
+            if (SaveManager.GetRunCount() >= 2)
+            {
+                RequestTutorial(TutorialIds.StrongSynergies);
+            }
+        }
+
         private void HandleSceneUnloaded(Scene scene)
         {
             UnsubscribeFromBattle();
@@ -445,6 +457,16 @@ namespace Nevergreen.UI
             if (GetPartyCount() == 2)
             {
                 RequestTutorial(TutorialIds.Formation);
+            }
+
+            var combatConfig = GameDatabase.Instance != null ? GameDatabase.Instance.CombatConfig : null;
+            if (combatConfig != null)
+            {
+                int midGameStart = combatConfig.GetStartRoomForTier(EnemyEncounterTier.MidGame);
+                if (RunSessionManager.RoomProgression >= midGameStart + 2)
+                {
+                    RequestTutorial(TutorialIds.HighThreatTargets);
+                }
             }
         }
 

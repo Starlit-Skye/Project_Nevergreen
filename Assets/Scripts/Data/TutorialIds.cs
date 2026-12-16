@@ -13,14 +13,12 @@ namespace Nevergreen.Data
         public const string Piles = "TUT_C_05";
         public const string Exhaustion = "TUT_C_06";
 
+        public const string FocusOnDamage = "TUT_E_01";
         public const string SustainYourParty = "TUT_E_02";
         public const string ScrapRooms = "TUT_E_03";
+        public const string StrongSynergies = "TUT_E_04";
+        public const string HighThreatTargets = "TUT_E_05";
         public const string StatusEffects = "TUT_E_06";
-
-        // For Future Steps (triggers awaiting missing architecture):
-        // TUT_E_01 — Early game focus on damage (first marionette selection)
-        // TUT_E_04 — Experiment with party composition (marionette selection on 2nd run)
-        // TUT_E_05 — High threat targets (after 2 battles in mid run)
     }
 }
 

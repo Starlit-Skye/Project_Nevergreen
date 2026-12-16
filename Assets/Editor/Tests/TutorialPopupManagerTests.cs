@@ -132,8 +132,11 @@ namespace Nevergreen.Tests
                 CreateTutorialData(TutorialIds.PartyManagement, "Party Management", "Party Management body"),
                 CreateTutorialData(TutorialIds.Piles, "Piles", "Piles body"),
                 CreateTutorialData(TutorialIds.Exhaustion, "Exhaustion", "Exhaustion body"),
+                CreateTutorialData(TutorialIds.FocusOnDamage, "Focus on Damage", "Focus on Damage body"),
                 CreateTutorialData(TutorialIds.SustainYourParty, "Sustain Your Party", "Sustain body"),
                 CreateTutorialData(TutorialIds.ScrapRooms, "Chart Your Course Carefully", "Scrap Rooms body"),
+                CreateTutorialData(TutorialIds.StrongSynergies, "Experiment with Your Party Composition", "Strong Synergies body"),
+                CreateTutorialData(TutorialIds.HighThreatTargets, "High Threat Targets", "High Threat Targets body"),
                 CreateTutorialData(TutorialIds.StatusEffects, "Status Effects", "Status Effects body")
             };
         }
@@ -291,6 +294,13 @@ namespace Nevergreen.Tests
             var evtField = typeof(BattleSystem).GetField("OnBattleEnded", BindingFlags.NonPublic | BindingFlags.Instance);
             var del = evtField?.GetValue(battle) as System.Action<BattleOutcome>;
             del?.Invoke(outcome);
+        }
+
+        private static void SimulateMarionetteSelectionOpened()
+        {
+            var evtField = typeof(MarionetteSelectionController).GetField("OnSelectionOpened", BindingFlags.NonPublic | BindingFlags.Static);
+            var del = evtField?.GetValue(null) as System.Action;
+            del?.Invoke();
         }
 
         // -------------------------------------------------------------------
@@ -740,6 +750,107 @@ namespace Nevergreen.Tests
             var reloadedProfile = SaveManager.LoadProfile();
             Assert.IsNotNull(reloadedProfile);
             Assert.Contains(TutorialIds.Combat, reloadedProfile.seenTutorialIds);
+        }
+
+        // -------------------------------------------------------------------
+        // Tutorials 7, 10, and 11 Tests
+        // -------------------------------------------------------------------
+
+        [Test]
+        public void FocusOnDamage_TriggersOnceOnFirstMarionetteSelection()
+        {
+            SaveManager.IncrementRunCount(); // Run 1
+
+            SimulateMarionetteSelectionOpened();
+            var popups = GetActivePopupsInCanvas();
+            Assert.AreEqual(1, popups.Length);
+            Assert.AreEqual("Focus on Damage", GetPopupTitle(popups[0]));
+
+            // Closing should not show Strong Synergies on Run 1
+            ClickClose(popups[0]);
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+
+            // Second selection in Run 1 does not re-trigger Focus on Damage
+            SimulateMarionetteSelectionOpened();
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+        }
+
+        [Test]
+        public void StrongSynergies_DoesNotTriggerOnRun1_TriggersOnceOnRun2MarionetteSelection()
+        {
+            // Run 1: mark Focus on Damage seen, verify Strong Synergies does NOT fire
+            SaveManager.IncrementRunCount();
+            MarkTutorialSeenInManager(TutorialIds.FocusOnDamage);
+
+            SimulateMarionetteSelectionOpened();
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length, "Strong Synergies should not trigger on run 1.");
+
+            // Run 2: triggers Strong Synergies
+            SaveManager.IncrementRunCount();
+            Assert.AreEqual(2, SaveManager.GetRunCount());
+
+            SimulateMarionetteSelectionOpened();
+            var popups = GetActivePopupsInCanvas();
+            Assert.AreEqual(1, popups.Length);
+            Assert.AreEqual("Experiment with Your Party Composition", GetPopupTitle(popups[0]));
+
+            // Does not repeat on subsequent selection
+            ClickClose(popups[0]);
+            SimulateMarionetteSelectionOpened();
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+        }
+
+        [Test]
+        public void HighThreatTargets_TriggersAtStartOfCombatAfter2MidGameRooms()
+        {
+            var db = ScriptableObject.CreateInstance<GameDatabase>();
+            var combatConfig = ScriptableObject.CreateInstance<CombatConfig>();
+            combatConfig.roomTierMappings = new List<RoomTierMapping>
+            {
+                new RoomTierMapping { roomCount = 1, tier = EnemyEncounterTier.Trivial },
+                new RoomTierMapping { roomCount = 5, tier = EnemyEncounterTier.EarlyGame },
+                new RoomTierMapping { roomCount = 8, tier = EnemyEncounterTier.MidGame },
+                new RoomTierMapping { roomCount = 13, tier = EnemyEncounterTier.LateGame },
+                new RoomTierMapping { roomCount = 20, tier = EnemyEncounterTier.Boss }
+            };
+            SetPrivateField(db, "combatConfig", combatConfig);
+            GameDatabase.SetInstanceForTesting(db);
+            _transientObjects.Add(db);
+            _transientObjects.Add(combatConfig);
+
+            Assert.AreEqual(8, combatConfig.GetStartRoomForTier(EnemyEncounterTier.MidGame));
+
+            PopulateParty(1);
+            var battle = CreateBattleSystem(out _);
+            var ceci = CreateCombatCharacter("ceci", Team.Player, 100);
+            var enemy = CreateCombatCharacter("enemy_1", Team.Enemy, 50);
+
+            MarkTutorialSeenInManager(TutorialIds.Combat);
+            _manager.SubscribeToBattle(battle);
+
+            // Room 9 = 2nd MidGame room (only 1 completed) -> should NOT trigger
+            RunSessionManager.RoomProgression = 9;
+            SimulateBattleStarted(battle, new List<CombatCharacter> { ceci }, new List<CombatCharacter> { enemy });
+            SimulateWaitingForPlayerInput(battle);
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length, "Should not trigger before 2 mid-game rooms have finished.");
+
+            // Room 10 = start of 3rd MidGame combat (after 2 mid-game rooms) -> triggers once player regains control
+            RunSessionManager.RoomProgression = 10;
+            SetPrivateField(battle, "_waitingForPlayerInput", false);
+            SimulateBattleStarted(battle, new List<CombatCharacter> { ceci }, new List<CombatCharacter> { enemy });
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length, "Should wait until player regains input control.");
+
+            SimulateWaitingForPlayerInput(battle);
+            var popups = GetActivePopupsInCanvas();
+            Assert.AreEqual(1, popups.Length);
+            Assert.AreEqual("High Threat Targets", GetPopupTitle(popups[0]));
+
+            // Should not re-trigger on room 11
+            ClickClose(popups[0]);
+            RunSessionManager.RoomProgression = 11;
+            SimulateBattleStarted(battle, new List<CombatCharacter> { ceci }, new List<CombatCharacter> { enemy });
+            SimulateWaitingForPlayerInput(battle);
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
         }
     }
 }
