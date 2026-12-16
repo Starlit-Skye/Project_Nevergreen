@@ -54,7 +54,7 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
 | `TUT_C_02` | Protect Cecilia | `CombatCharacter.OnDamageTaken` | Character `CharacterId == "ceci"`, `currentHP > 0`, and `currentHP * 2 <= maxHP`. |
 | `TUT_C_03` | Formation | `BattleSystem.OnBattleStarted` | Party count (`CurrentParty.Count`, Cecilia included) == `2`. |
 | `TUT_C_04` | Party Management | `BattleSystem.OnBattleEnded(Victory)` -> `RunSessionManager.RoomComplete` | Victory recorded with party count == `2`; shown when room selection appears. |
-| `TUT_C_05` | Piles | `CombatCharacter.OnStateChanged` | Any character enters `LifeState.Pile`. |
+| `TUT_C_05` | Piles | `CombatCharacter.OnStateChanged` | Any character enters `LifeState.Pile` and at least one enemy in `BattleSystem.EnemyTeam` is still `IsAlive`. |
 | `TUT_C_06` | Exhaustion | `RunSessionManager.OnExhaustionChanged` | `ExhaustionLimit > 0` and `ExhaustionRound * 4 >= ExhaustionLimit * 3` (75%). |
 | `TUT_E_02` | Sustain Your Party | `RunSessionManager.RoomComplete` | `RunSessionManager.IsHealRoom(CurrentRoomData)` is `true`. |
 | `TUT_E_03` | Chart Your Course Carefully | `BattleSystem.OnBattleEnded(Victory)` -> `RunSessionManager.RoomComplete` | Victory recorded with party count == `4`; shown when room selection appears. |

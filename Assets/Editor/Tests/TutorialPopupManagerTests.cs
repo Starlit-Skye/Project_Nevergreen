@@ -457,7 +457,37 @@ namespace Nevergreen.Tests
         }
 
         [Test]
-        public void Piles_TriggersOnceWhenAnyCharacterBecomesPile()
+        public void Piles_TriggersOnceWhenPileSpawnsWithAliveEnemyRemaining()
+        {
+            PopulateParty(1);
+            var battle = CreateBattleSystem(out _);
+            var ceci = CreateCombatCharacter("ceci", Team.Player, 100);
+            var enemy1 = CreateCombatCharacter("enemy_1", Team.Enemy, 50);
+            var enemy2 = CreateCombatCharacter("enemy_2", Team.Enemy, 50);
+
+            MarkTutorialSeenInManager(TutorialIds.Combat);
+
+            _manager.SubscribeToBattle(battle);
+            SimulateBattleStarted(battle, new List<CombatCharacter> { ceci }, new List<CombatCharacter> { enemy1, enemy2 });
+            SimulateWaitingForPlayerInput(battle);
+
+            // Transitioning to Dying should not trigger Piles
+            enemy1.state = LifeState.Dying;
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+
+            // Transitioning to Pile with enemy2 still alive triggers Piles
+            enemy1.state = LifeState.Pile;
+            var popups = GetActivePopupsInCanvas();
+            Assert.AreEqual(1, popups.Length);
+            Assert.AreEqual("Piles", GetPopupTitle(popups[0]));
+
+            ClickClose(popups[0]);
+            enemy1.state = LifeState.Destroyed;
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+        }
+
+        [Test]
+        public void Piles_DoesNotTrigger_WhenNoEnemiesRemainAlive()
         {
             PopulateParty(1);
             var battle = CreateBattleSystem(out _);
@@ -470,19 +500,10 @@ namespace Nevergreen.Tests
             SimulateBattleStarted(battle, new List<CombatCharacter> { ceci }, new List<CombatCharacter> { enemy });
             SimulateWaitingForPlayerInput(battle);
 
-            // Transitioning to Dying should not trigger Piles
-            enemy.state = LifeState.Dying;
-            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
-
-            // Transitioning to Pile triggers Piles
+            // Only enemy transitions to Pile — no alive enemies remain
             enemy.state = LifeState.Pile;
-            var popups = GetActivePopupsInCanvas();
-            Assert.AreEqual(1, popups.Length);
-            Assert.AreEqual("Piles", GetPopupTitle(popups[0]));
-
-            ClickClose(popups[0]);
-            enemy.state = LifeState.Destroyed;
             Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+            Assert.IsFalse(_manager.HasSeenTutorial(TutorialIds.Piles));
         }
 
         [Test]
@@ -643,12 +664,13 @@ namespace Nevergreen.Tests
             PopulateParty(1);
             var battle = CreateBattleSystem(out var animQueue);
             var ceci = CreateCombatCharacter("ceci", Team.Player, 100);
-            var enemy = CreateCombatCharacter("enemy_1", Team.Enemy, 50);
+            var enemy1 = CreateCombatCharacter("enemy_1", Team.Enemy, 50);
+            var enemy2 = CreateCombatCharacter("enemy_2", Team.Enemy, 50);
 
             MarkTutorialSeenInManager(TutorialIds.Combat);
 
             _manager.SubscribeToBattle(battle);
-            SimulateBattleStarted(battle, new List<CombatCharacter> { ceci }, new List<CombatCharacter> { enemy });
+            SimulateBattleStarted(battle, new List<CombatCharacter> { ceci }, new List<CombatCharacter> { enemy1, enemy2 });
             SimulateWaitingForPlayerInput(battle);
 
             // Lock input by enqueueing an animation step
@@ -656,7 +678,7 @@ namespace Nevergreen.Tests
             Assert.IsTrue(animQueue.IsInputLocked);
 
             // Trigger Piles while animations are playing — must stay queued, not shown
-            enemy.state = LifeState.Pile;
+            enemy1.state = LifeState.Pile;
             Assert.AreEqual(0, GetActivePopupsInCanvas().Length, "Popup must not show while animation input lock is active.");
 
             // Unlock animation queue (simulating all animations finished)

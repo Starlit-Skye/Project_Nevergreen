@@ -492,9 +492,23 @@ namespace Nevergreen.UI
             }
         }
 
+        private bool HasAliveEnemy()
+        {
+            if (_activeBattleSystem == null || _activeBattleSystem.EnemyTeam == null)
+                return false;
+
+            foreach (var enemy in _activeBattleSystem.EnemyTeam)
+            {
+                if (enemy != null && enemy.IsAlive)
+                    return true;
+            }
+
+            return false;
+        }
+
         private void HandleCharacterStateChanged(CombatCharacter character, LifeState newState)
         {
-            if (newState == LifeState.Pile)
+            if (newState == LifeState.Pile && HasAliveEnemy())
             {
                 RequestTutorial(TutorialIds.Piles);
             }
