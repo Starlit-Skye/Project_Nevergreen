@@ -24,7 +24,7 @@ MonoBehaviour:
     criticalMod: 0
   effects:
   - rid: 356131202693857280
-  useRanks: 020000000300000004000000
+  useRanks: 0200000003000000
   targetRanks: 01000000
   targetScope: 2
   maxTargets: 4

@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEngine;
 using Nevergreen.Data;
 using Nevergreen.Combat;
+using Nevergreen.UI;
 
 namespace Nevergreen.Prototype
 {
@@ -307,6 +308,7 @@ namespace Nevergreen.Prototype
 
             // Subscribe RunSessionManager to battle events for victory room effects
             RunSessionManager.SubscribeToBattle(battleSystem);
+            TutorialPopupManager.Instance?.SubscribeToBattle(battleSystem);
 
             battleSystem.StartBattle(_spawnedPlayerTeam, _spawnedEnemyTeam);
         }

@@ -136,3 +136,8 @@
 ### 25. Keep Implementation Plans Strictly Scoped to the User's Request
 - **Pattern**: When asked for a focused feature (e.g. queueing simultaneous death animations as parallel steps), inventing extra abstractions (`SequenceStep`, generic string-keyed grouping APIs) and raising unrequested design questions.
 - **Rule**: Follow "Simplicity First" in planning too. Propose the smallest, most direct change using existing primitives (`ParallelStep`, `ActionStep`, `BeginBatch`/`EndBatch`) and avoid expanding scope with unrelated questions or redesigns.
+
+
+### 26. Keep Feature-Specific Persistent State Inside Its Owning Manager
+- **Pattern**: Placing feature-specific meta-progression state (such as seen tutorial IDs) into `RunSessionManager` just because `SaveManager.SaveProfile()` already reads legacy `BossFormationChances` from `RunSessionManager`.
+- **Rule**: Keep feature-specific state inside its dedicated manager (e.g., `TutorialPopupManager._seenTutorialIds`) rather than bloating `RunSessionManager` with unrelated concerns. In `SaveManager.SaveProfile()`, read from the owning manager's singleton when present and fall back to preserving existing disk values from `LoadProfile()` when the manager is absent.

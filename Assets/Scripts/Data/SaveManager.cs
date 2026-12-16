@@ -47,6 +47,7 @@ namespace Nevergreen.Data
     public class ProfileSaveDataDTO
     {
         public List<BossProbabilityDTO> bossChances = new List<BossProbabilityDTO>();
+        public List<string> seenTutorialIds = new List<string>();
     }
 
     /// <summary>
@@ -330,6 +331,32 @@ namespace Nevergreen.Data
                     formationId = kvp.Key,
                     chance = kvp.Value
                 });
+            }
+
+            var tutorialManager = Nevergreen.UI.TutorialPopupManager.Instance;
+            if (tutorialManager != null)
+            {
+                foreach (var tutorialId in tutorialManager.SeenTutorialIds)
+                {
+                    if (!string.IsNullOrEmpty(tutorialId))
+                    {
+                        dto.seenTutorialIds.Add(tutorialId);
+                    }
+                }
+            }
+            else
+            {
+                var existingProfile = LoadProfile();
+                if (existingProfile != null && existingProfile.seenTutorialIds != null)
+                {
+                    foreach (var tutorialId in existingProfile.seenTutorialIds)
+                    {
+                        if (!string.IsNullOrEmpty(tutorialId))
+                        {
+                            dto.seenTutorialIds.Add(tutorialId);
+                        }
+                    }
+                }
             }
 
             string json = JsonUtility.ToJson(dto, false);
