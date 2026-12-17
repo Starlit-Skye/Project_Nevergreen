@@ -30,6 +30,7 @@
   - Documented the system in `Docs/specs/systems/SYSTEM_SPEC_TUTORIAL_POPUP.md`.
 - **Verification**:
   - `assets-refresh` compiled cleanly with zero errors.
-  - `TutorialPopupManagerTests` (EditMode): **19 / 19 passed** (`0` failed) — includes all 12 tutorials (including `TUT_E_01`, `TUT_E_04`, `TUT_E_05`) and Piles alive-enemy guard.
+  - `PlayerGameSettingsTests` (EditMode): **4 / 4 passed** (`0` failed).
+  - `TutorialPopupManagerTests` (EditMode): **24 / 24 passed** (`0` failed) — includes all 12 tutorials, Piles alive-enemy guard, and `TutorialDisplayMode` (`None`/`Core`/`Extra`) filtering.
   - `SaveManagerTests` (EditMode): **17 / 17 passed** (`0` failed) — includes `runCount` persistence.
   - `CombatSceneBootstrapFormationTests` (EditMode): **3 / 3 passed** (`0` failed).

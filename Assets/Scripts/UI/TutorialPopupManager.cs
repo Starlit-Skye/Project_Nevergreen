@@ -253,6 +253,8 @@ namespace Nevergreen.UI
                 return;
             }
 
+            if (!PlayerGameSettings.ShouldDisplayTutorial(data.type)) return;
+
             if (HasSeenTutorial(id)) return;
             if (_queuedIds.Contains(id)) return;
 
@@ -292,6 +294,8 @@ namespace Nevergreen.UI
                 if (HasSeenTutorial(nextId)) continue;
 
                 if (!_tutorialLookup.TryGetValue(nextId, out var data) || data == null) continue;
+
+                if (!PlayerGameSettings.ShouldDisplayTutorial(data.type)) continue;
 
                 if (ShowPopup(data))
                 {

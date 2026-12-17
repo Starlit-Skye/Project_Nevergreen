@@ -10,7 +10,8 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
 
 ## Scope
 - In scope:
-  - `TutorialPopUpData` ScriptableObject (`id`, `title`, `text`) under `Nevergreen/Data/TutorialPopUp`.
+  - `TutorialPopUpData` ScriptableObject (`id`, `type` [`Core`/`Extra`], `title`, `text`) under `Nevergreen/Data/TutorialPopUp`.
+  - `PlayerGameSettings` static accessor for PlayerPrefs-backed settings (`TutorialDisplayMode`: `None`/`Core`/`Extra`, default `Extra`, key `"TutorialDisplayMode"`).
   - `TutorialIds` canonical string constants matching assets under `Assets/Data/Tutorial Popup/`.
   - `TutorialPopupManager` persistent `DontDestroyOnLoad` singleton handling event subscriptions, FIFO queueing, animation/input-control gating, centered UI instantiation, and profile-level seen tracking.
   - `TutorialUIController` popup prefab controller populating title/body text and handling dismissal.
@@ -22,6 +23,7 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
 ## Source of Truth
 - Code:
   - `Assets/Scripts/Data/TutorialPopUpData.cs`
+  - `Assets/Scripts/Data/PlayerGameSettings.cs`
   - `Assets/Scripts/Data/TutorialIds.cs`
   - `Assets/Scripts/UI/TutorialPopupManager.cs`
   - `Assets/Scripts/UI/TutorialUIController.cs`
@@ -30,7 +32,7 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
   - `Assets/Scripts/UI/MarionetteSelectionController.cs` (`OnSelectionOpened`)
   - `Assets/Scripts/UI/CeciliaSkillSelectController.cs` (increments run count on new run)
   - `Assets/Scripts/Prototype/CombatSceneBootstrap.cs` (`InitializeBattle`)
-- Tests: `Assets/Editor/Tests/TutorialPopupManagerTests.cs`
+- Tests: `Assets/Editor/Tests/TutorialPopupManagerTests.cs`, `Assets/Editor/Tests/PlayerGameSettingsTests.cs`
 - Data: `Assets/Data/Tutorial Popup/TUT_*.asset`
 
 ## Responsibilities
@@ -42,7 +44,8 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
 - Persist seen tutorial IDs in the encrypted profile save (`profile.dat`) without overwriting `bossChances`.
 
 ## Data Model
-- `TutorialPopUpData` (ScriptableObject): `id` (`string`), `title` (`string`), `text` (`string`).
+- `TutorialPopUpData` (ScriptableObject): `id` (`string`), `type` (`TutorialType`: `Core` or `Extra`, default `Core`), `title` (`string`), `text` (`string`).
+- `PlayerGameSettings.TutorialDisplayMode` (`PlayerPrefs` key `"TutorialDisplayMode"`, default `TutorialDisplayMode.Extra`): `None` displays no tutorials; `Core` displays only `TutorialType.Core`; `Extra` displays all (`Core` + `Extra`). Filtered tutorials are skipped without being marked as seen. An already-open popup stays until dismissed.
 - `ProfileSaveDataDTO.seenTutorialIds` (`List<string>`) and `ProfileSaveDataDTO.runCount` (`int`): serialized into `profile.dat` alongside `bossChances`.
 - `TutorialPopupManager.SeenTutorialIds` (`IReadOnlyCollection<string>`): loaded from `SaveManager.LoadProfile()` in `Awake()`. `SaveManager.SaveProfile()` reads from `TutorialPopupManager.Instance.SeenTutorialIds` when active, or preserves existing disk entries from `LoadProfile()` when no manager instance exists.
 
@@ -89,7 +92,7 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
 - Defeat during combat: Clears pending victory state and unshown combat queue so combat tutorials do not appear over the defeat screen.
 
 ## Acceptance Tests
-- Automated (`Assets/Editor/Tests/TutorialPopupManagerTests.cs`, 19 EditMode tests; `Assets/Editor/Tests/SaveManagerTests.cs`, 17 EditMode tests):
+- Automated (`Assets/Editor/Tests/TutorialPopupManagerTests.cs`, 24 EditMode tests; `Assets/Editor/Tests/PlayerGameSettingsTests.cs`, 4 EditMode tests; `Assets/Editor/Tests/SaveManagerTests.cs`, 17 EditMode tests):
   - Unknown ID ignored; valid ID instantiates centered popup with populated title/body; seen-once enforcement; FIFO ordering.
   - All 9 trigger conditions and negative boundary cases (above 50% HP, non-Cecilia damage, resisted status, <75% exhaustion, limit == 0, non-heal room, party counts 1/2/4, defeat).
   - Victory triggers deferred until `RunSessionManager.RoomComplete`.

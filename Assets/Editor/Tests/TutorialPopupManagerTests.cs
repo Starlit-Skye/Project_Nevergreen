@@ -17,6 +17,8 @@ namespace Nevergreen.Tests
     {
         private string _testRunSavePath;
         private string _testProfileSavePath;
+        private bool _hadPreviousTutorialMode;
+        private int _previousTutorialModeRaw;
 
         private GameObject _canvasGo;
         private Canvas _canvas;
@@ -35,6 +37,13 @@ namespace Nevergreen.Tests
 
             if (File.Exists(_testRunSavePath)) File.Delete(_testRunSavePath);
             if (File.Exists(_testProfileSavePath)) File.Delete(_testProfileSavePath);
+
+            _hadPreviousTutorialMode = PlayerPrefs.HasKey(PlayerGameSettings.TutorialDisplayModeKey);
+            if (_hadPreviousTutorialMode)
+            {
+                _previousTutorialModeRaw = PlayerPrefs.GetInt(PlayerGameSettings.TutorialDisplayModeKey);
+            }
+            PlayerPrefs.DeleteKey(PlayerGameSettings.TutorialDisplayModeKey);
 
             RunSessionManager.ClearAll();
 
@@ -80,6 +89,15 @@ namespace Nevergreen.Tests
                 File.Delete(_testProfileSavePath);
 
             SaveManager.SetSavePathsForTesting(null, null);
+            if (_hadPreviousTutorialMode)
+            {
+                PlayerPrefs.SetInt(PlayerGameSettings.TutorialDisplayModeKey, _previousTutorialModeRaw);
+                PlayerPrefs.Save();
+            }
+            else
+            {
+                PlayerPrefs.DeleteKey(PlayerGameSettings.TutorialDisplayModeKey);
+            }
             RunSessionManager.ClearAll();
             GameDatabase.SetInstanceForTesting(null);
         }
@@ -112,12 +130,13 @@ namespace Nevergreen.Tests
             return root;
         }
 
-        private TutorialPopUpData CreateTutorialData(string id, string title, string text)
+        private TutorialPopUpData CreateTutorialData(string id, string title, string text, TutorialType type = TutorialType.Core)
         {
             var data = ScriptableObject.CreateInstance<TutorialPopUpData>();
             data.id = id;
             data.title = title;
             data.text = text;
+            data.type = type;
             _transientObjects.Add(data);
             return data;
         }
@@ -126,18 +145,18 @@ namespace Nevergreen.Tests
         {
             return new List<TutorialPopUpData>
             {
-                CreateTutorialData(TutorialIds.Combat, "Combat", "Combat body"),
-                CreateTutorialData(TutorialIds.ProtectCecilia, "Protect Cecilia", "Protect CC body"),
-                CreateTutorialData(TutorialIds.Formation, "Formation", "Formation body"),
-                CreateTutorialData(TutorialIds.PartyManagement, "Party Management", "Party Management body"),
-                CreateTutorialData(TutorialIds.Piles, "Piles", "Piles body"),
-                CreateTutorialData(TutorialIds.Exhaustion, "Exhaustion", "Exhaustion body"),
-                CreateTutorialData(TutorialIds.FocusOnDamage, "Focus on Damage", "Focus on Damage body"),
-                CreateTutorialData(TutorialIds.SustainYourParty, "Sustain Your Party", "Sustain body"),
-                CreateTutorialData(TutorialIds.ScrapRooms, "Chart Your Course Carefully", "Scrap Rooms body"),
-                CreateTutorialData(TutorialIds.StrongSynergies, "Experiment with Your Party Composition", "Strong Synergies body"),
-                CreateTutorialData(TutorialIds.HighThreatTargets, "High Threat Targets", "High Threat Targets body"),
-                CreateTutorialData(TutorialIds.StatusEffects, "Status Effects", "Status Effects body")
+                CreateTutorialData(TutorialIds.Combat, "Combat", "Combat body", TutorialType.Core),
+                CreateTutorialData(TutorialIds.ProtectCecilia, "Protect Cecilia", "Protect CC body", TutorialType.Core),
+                CreateTutorialData(TutorialIds.Formation, "Formation", "Formation body", TutorialType.Core),
+                CreateTutorialData(TutorialIds.PartyManagement, "Party Management", "Party Management body", TutorialType.Core),
+                CreateTutorialData(TutorialIds.Piles, "Piles", "Piles body", TutorialType.Core),
+                CreateTutorialData(TutorialIds.Exhaustion, "Exhaustion", "Exhaustion body", TutorialType.Core),
+                CreateTutorialData(TutorialIds.FocusOnDamage, "Focus on Damage", "Focus on Damage body", TutorialType.Extra),
+                CreateTutorialData(TutorialIds.SustainYourParty, "Sustain Your Party", "Sustain body", TutorialType.Extra),
+                CreateTutorialData(TutorialIds.ScrapRooms, "Chart Your Course Carefully", "Scrap Rooms body", TutorialType.Extra),
+                CreateTutorialData(TutorialIds.StrongSynergies, "Experiment with Your Party Composition", "Strong Synergies body", TutorialType.Extra),
+                CreateTutorialData(TutorialIds.HighThreatTargets, "High Threat Targets", "High Threat Targets body", TutorialType.Extra),
+                CreateTutorialData(TutorialIds.StatusEffects, "Status Effects", "Status Effects body", TutorialType.Extra)
             };
         }
 
@@ -851,6 +870,97 @@ namespace Nevergreen.Tests
             SimulateBattleStarted(battle, new List<CombatCharacter> { ceci }, new List<CombatCharacter> { enemy });
             SimulateWaitingForPlayerInput(battle);
             Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+        }
+
+        // -------------------------------------------------------------------
+        // TutorialDisplayMode Setting Filter Tests
+        // -------------------------------------------------------------------
+
+        [Test]
+        public void TutorialDisplayMode_None_DisplaysNothingAndDoesNotMarkSeen()
+        {
+            PlayerGameSettings.TutorialDisplayMode = TutorialDisplayMode.None;
+
+            _manager.RequestTutorial(TutorialIds.Combat);        // Core
+            _manager.RequestTutorial(TutorialIds.FocusOnDamage); // Extra
+
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+            Assert.IsFalse(_manager.HasSeenTutorial(TutorialIds.Combat));
+            Assert.IsFalse(_manager.HasSeenTutorial(TutorialIds.FocusOnDamage));
+        }
+
+        [Test]
+        public void TutorialDisplayMode_Core_DisplaysOnlyCoreAndKeepsExtraUnseen()
+        {
+            PlayerGameSettings.TutorialDisplayMode = TutorialDisplayMode.Core;
+
+            _manager.RequestTutorial(TutorialIds.FocusOnDamage); // Extra -> skipped
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+            Assert.IsFalse(_manager.HasSeenTutorial(TutorialIds.FocusOnDamage));
+
+            _manager.RequestTutorial(TutorialIds.Combat); // Core -> shown
+            var popups = GetActivePopupsInCanvas();
+            Assert.AreEqual(1, popups.Length);
+            Assert.AreEqual("Combat", GetPopupTitle(popups[0]));
+            Assert.IsTrue(_manager.HasSeenTutorial(TutorialIds.Combat));
+        }
+
+        [Test]
+        public void TutorialDisplayMode_Extra_DisplaysBothCoreAndExtra()
+        {
+            PlayerGameSettings.TutorialDisplayMode = TutorialDisplayMode.Extra;
+
+            _manager.RequestTutorial(TutorialIds.Combat);
+            _manager.RequestTutorial(TutorialIds.FocusOnDamage);
+
+            var first = GetActivePopupsInCanvas();
+            Assert.AreEqual(1, first.Length);
+            Assert.AreEqual("Combat", GetPopupTitle(first[0]));
+
+            ClickClose(first[0]);
+
+            var second = GetActivePopupsInCanvas();
+            Assert.AreEqual(1, second.Length);
+            Assert.AreEqual("Focus on Damage", GetPopupTitle(second[0]));
+        }
+
+        [Test]
+        public void TutorialDisplayMode_SwitchFromNoneToExtra_AllowsPreviouslySkippedTutorialToShow()
+        {
+            PlayerGameSettings.TutorialDisplayMode = TutorialDisplayMode.None;
+            _manager.RequestTutorial(TutorialIds.FocusOnDamage);
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+            Assert.IsFalse(_manager.HasSeenTutorial(TutorialIds.FocusOnDamage));
+
+            PlayerGameSettings.TutorialDisplayMode = TutorialDisplayMode.Extra;
+            _manager.RequestTutorial(TutorialIds.FocusOnDamage);
+
+            var popups = GetActivePopupsInCanvas();
+            Assert.AreEqual(1, popups.Length);
+            Assert.AreEqual("Focus on Damage", GetPopupTitle(popups[0]));
+            Assert.IsTrue(_manager.HasSeenTutorial(TutorialIds.FocusOnDamage));
+        }
+
+        [Test]
+        public void TutorialDisplayMode_ChangedToNoneWhileQueued_DropsQueuedPopupWithoutMarkingSeen()
+        {
+            PlayerGameSettings.TutorialDisplayMode = TutorialDisplayMode.Extra;
+
+            // Show first popup and queue a second behind it
+            _manager.RequestTutorial(TutorialIds.Combat);
+            _manager.RequestTutorial(TutorialIds.FocusOnDamage);
+
+            var first = GetActivePopupsInCanvas();
+            Assert.AreEqual(1, first.Length);
+            Assert.AreEqual("Combat", GetPopupTitle(first[0]));
+
+            // Change setting to None before closing the active popup
+            PlayerGameSettings.TutorialDisplayMode = TutorialDisplayMode.None;
+
+            // Active popup remains until dismissed, then queued popup is dropped
+            ClickClose(first[0]);
+            Assert.AreEqual(0, GetActivePopupsInCanvas().Length);
+            Assert.IsFalse(_manager.HasSeenTutorial(TutorialIds.FocusOnDamage));
         }
     }
 }
