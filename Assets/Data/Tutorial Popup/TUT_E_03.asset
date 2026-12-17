@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: TUT_E_03
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.TutorialPopUpData
   id: TUT_E_03
+  type: 1
   title: Chart Your Course Carefully
   text: Now that you have a full party, your focus should be to strengthen your marionettes
     to meet the challenges ahead. There are many ways to accomplish this, but the

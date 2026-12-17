@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: TUT_E_06
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.TutorialPopUpData
   id: TUT_E_06
+  type: 1
   title: Status Effects
   text: Status effects are very powerful and can alter the outcome of battles. They
     range from dealing damage to altering the stats of a combatant. Hover over the

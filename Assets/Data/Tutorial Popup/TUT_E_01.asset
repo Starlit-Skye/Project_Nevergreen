@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: TUT_E_01
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.TutorialPopUpData
   id: TUT_E_01
+  type: 1
   title: Focus on Damage
   text: Early in the expedition, it is wise to add marionettes who can quickly deal
     damage and eliminate enemies to the party.

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: TUT_E_05
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.TutorialPopUpData
   id: TUT_E_05
+  type: 1
   title: High Threat Targets
   text: Enemies hiding in the back ranks are generally more dangerous than enemies
     in the front. Find ways to eliminate them first. If your marionettes cannot attack

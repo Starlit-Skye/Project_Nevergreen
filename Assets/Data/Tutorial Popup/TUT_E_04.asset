@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: TUT_E_04
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.TutorialPopUpData
   id: TUT_E_04
+  type: 1
   title: Experiment with Your Party Composition
   text: There are combinations of Marionettes that work particularly well together.
     It is wise to experiment with different party compositions and find these synergies
