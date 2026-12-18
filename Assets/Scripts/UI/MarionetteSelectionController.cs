@@ -14,6 +14,9 @@ namespace Nevergreen.UI
     /// </summary>
     public class MarionetteSelectionController : MonoBehaviour
     {
+        /// <summary>Invoked when the Marionette Selection screen finishes opening and initializing.</summary>
+        public static event System.Action OnSelectionOpened;
+
         [Header("Configuration")]
         [Tooltip("The scene to load after confirmation.")]
         public string combatSceneName = "CombatPrototype";
@@ -74,6 +77,8 @@ namespace Nevergreen.UI
 
             InitializeChoices();
             InitializePartyMembers();
+
+            OnSelectionOpened?.Invoke();
         }
 
         private void InitializeChoices()

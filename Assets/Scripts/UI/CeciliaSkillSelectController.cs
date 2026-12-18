@@ -165,6 +165,7 @@ namespace Nevergreen.UI
 
             // Initialize session for the run
             RunSessionManager.Initialize();
+            SaveManager.IncrementRunCount();
 
             // Load combat scene
             SceneManager.LoadScene(combatSceneName);

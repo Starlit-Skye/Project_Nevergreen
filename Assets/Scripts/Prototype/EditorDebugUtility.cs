@@ -204,6 +204,34 @@ namespace Nevergreen.Prototype
                     }
                 }
 
+                if (Keyboard.current.dKey.wasPressedThisFrame)
+                {
+                    string profilePath = System.IO.Path.Combine(Application.persistentDataPath, "profile.dat");
+                    if (System.IO.File.Exists(profilePath))
+                    {
+                        System.IO.File.Delete(profilePath);
+                        Debug.Log($"[EditorDebugUtility] 'D' pressed. Deleted meta-progression save at {profilePath}.");
+                    }
+                    else
+                    {
+                        Debug.Log($"[EditorDebugUtility] 'D' pressed. No meta-progression save found at {profilePath}.");
+                    }
+
+                    // Reset in-memory meta-progression caches so changes take effect immediately
+                    RunSessionManager.BossFormationChances.Clear();
+                    var tutorialManager = Nevergreen.UI.TutorialPopupManager.Instance;
+                    if (tutorialManager != null)
+                    {
+                        var seenField = typeof(Nevergreen.UI.TutorialPopupManager).GetField(
+                            "_seenTutorialIds",
+                            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                        if (seenField?.GetValue(tutorialManager) is System.Collections.Generic.HashSet<string> seenSet)
+                        {
+                            seenSet.Clear();
+                        }
+                    }
+                }
+
                 if (Keyboard.current.mKey.wasPressedThisFrame)
                 {
                     var audioManager = Nevergreen.Audio.AudioManager.Instance;

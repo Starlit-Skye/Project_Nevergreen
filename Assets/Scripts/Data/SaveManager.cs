@@ -47,6 +47,8 @@ namespace Nevergreen.Data
     public class ProfileSaveDataDTO
     {
         public List<BossProbabilityDTO> bossChances = new List<BossProbabilityDTO>();
+        public List<string> seenTutorialIds = new List<string>();
+        public int runCount;
     }
 
     /// <summary>
@@ -318,11 +320,38 @@ namespace Nevergreen.Data
         }
 
         /// <summary>
+        /// Returns the total number of runs started in the persisted profile (0 if none).
+        /// </summary>
+        public static int GetRunCount()
+        {
+            var profile = LoadProfile();
+            return profile != null ? profile.runCount : 0;
+        }
+
+        /// <summary>
+        /// Increments the persisted meta-progression run count by 1 and saves the profile.
+        /// </summary>
+        public static void IncrementRunCount()
+        {
+            SaveProfileInternal(GetRunCount() + 1);
+        }
+
+        /// <summary>
         /// Serializes and saves the meta-progression profile to disk.
         /// </summary>
         public static void SaveProfile()
         {
-            var dto = new ProfileSaveDataDTO();
+            SaveProfileInternal(null);
+        }
+
+        private static void SaveProfileInternal(int? runCountOverride)
+        {
+            var existingProfile = LoadProfile();
+            var dto = new ProfileSaveDataDTO
+            {
+                runCount = runCountOverride ?? (existingProfile != null ? existingProfile.runCount : 0)
+            };
+
             foreach (var kvp in RunSessionManager.BossFormationChances)
             {
                 dto.bossChances.Add(new BossProbabilityDTO
@@ -330,6 +359,28 @@ namespace Nevergreen.Data
                     formationId = kvp.Key,
                     chance = kvp.Value
                 });
+            }
+
+            var tutorialManager = Nevergreen.UI.TutorialPopupManager.Instance;
+            if (tutorialManager != null)
+            {
+                foreach (var tutorialId in tutorialManager.SeenTutorialIds)
+                {
+                    if (!string.IsNullOrEmpty(tutorialId))
+                    {
+                        dto.seenTutorialIds.Add(tutorialId);
+                    }
+                }
+            }
+            else if (existingProfile != null && existingProfile.seenTutorialIds != null)
+            {
+                foreach (var tutorialId in existingProfile.seenTutorialIds)
+                {
+                    if (!string.IsNullOrEmpty(tutorialId))
+                    {
+                        dto.seenTutorialIds.Add(tutorialId);
+                    }
+                }
             }
 
             string json = JsonUtility.ToJson(dto, false);

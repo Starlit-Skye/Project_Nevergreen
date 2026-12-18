@@ -215,6 +215,39 @@ namespace Nevergreen.Data
             return selectedTier;
         }
 
+        /// <summary>
+        /// Returns the starting room progression count configured for the given encounter tier.
+        /// Falls back to default tier thresholds if <see cref="roomTierMappings"/> is empty or the tier is unmapped.
+        /// </summary>
+        public int GetStartRoomForTier(EnemyEncounterTier tier)
+        {
+            if (roomTierMappings != null && roomTierMappings.Count > 0)
+            {
+                int minRoomForTier = int.MaxValue;
+                foreach (var mapping in roomTierMappings)
+                {
+                    if (mapping.tier == tier && mapping.roomCount < minRoomForTier)
+                    {
+                        minRoomForTier = mapping.roomCount;
+                    }
+                }
+
+                if (minRoomForTier != int.MaxValue)
+                {
+                    return minRoomForTier;
+                }
+            }
+
+            switch (tier)
+            {
+                case EnemyEncounterTier.Boss: return 8;
+                case EnemyEncounterTier.LateGame: return 6;
+                case EnemyEncounterTier.MidGame: return 4;
+                case EnemyEncounterTier.EarlyGame: return 2;
+                default: return 1;
+            }
+        }
+
         [Header("Status Icons")]
         [Tooltip("Configure icons for status effects. Can specify general status types or target specific stats for buff/debuff.")]
         public System.Collections.Generic.List<StatusIconMapping> statusIcons = new System.Collections.Generic.List<StatusIconMapping>();

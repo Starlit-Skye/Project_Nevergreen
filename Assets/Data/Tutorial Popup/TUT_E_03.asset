@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75a7e4265684ff44399b553b770e156a, type: 3}
+  m_Name: TUT_E_03
+  m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.TutorialPopUpData
+  id: TUT_E_03
+  type: 1
+  title: Chart Your Course Carefully
+  text: Now that you have a full party, your focus should be to strengthen your marionettes
+    to meet the challenges ahead. There are many ways to accomplish this, but the
+    most direct way is to visit Scrap Rooms to collect Scraps and then spend them
+    to bolster your strength.

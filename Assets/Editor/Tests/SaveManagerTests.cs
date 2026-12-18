@@ -506,5 +506,31 @@ namespace Nevergreen.Tests
             Object.DestroyImmediate(perf);
             Object.DestroyImmediate(imp);
         }
+
+        [Test]
+        public void IncrementRunCount_PersistsAndPreservesOtherProfileFields()
+        {
+            Assert.AreEqual(0, SaveManager.GetRunCount());
+
+            RunSessionManager.BossFormationChances["boss_a"] = 0.75f;
+            SaveManager.SaveProfile();
+
+            SaveManager.IncrementRunCount();
+            Assert.AreEqual(1, SaveManager.GetRunCount());
+
+            SaveManager.IncrementRunCount();
+            Assert.AreEqual(2, SaveManager.GetRunCount());
+
+            // Subsequent SaveProfile must preserve runCount
+            RunSessionManager.BossFormationChances["boss_a"] = 0.65f;
+            SaveManager.SaveProfile();
+
+            Assert.AreEqual(2, SaveManager.GetRunCount());
+            var profile = SaveManager.LoadProfile();
+            Assert.IsNotNull(profile);
+            Assert.AreEqual(2, profile.runCount);
+            Assert.AreEqual(1, profile.bossChances.Count);
+            Assert.AreEqual(0.65f, profile.bossChances[0].chance, 0.001f);
+        }
     }
 }
