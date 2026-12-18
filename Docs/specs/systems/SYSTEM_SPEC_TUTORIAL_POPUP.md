@@ -12,6 +12,7 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
 - In scope:
   - `TutorialPopUpData` ScriptableObject (`id`, `type` [`Core`/`Extra`], `title`, `text`) under `Nevergreen/Data/TutorialPopUp`.
   - `PlayerGameSettings` static accessor for PlayerPrefs-backed settings (`TutorialDisplayMode`: `None`/`Core`/`Extra`, default `Extra`, key `"TutorialDisplayMode"`).
+  - `SettingsPanelController` UI controller syncing a `TMP_Dropdown` (`0 = None`, `1 = Core`, `2 = Extra`) with `PlayerGameSettings.TutorialDisplayMode` on `OnEnable()` and persisting selections via `OnTutorialDisplayModeChanged(int)`.
   - `TutorialIds` canonical string constants matching assets under `Assets/Data/Tutorial Popup/`.
   - `TutorialPopupManager` persistent `DontDestroyOnLoad` singleton handling event subscriptions, FIFO queueing, animation/input-control gating, centered UI instantiation, and profile-level seen tracking.
   - `TutorialUIController` popup prefab controller populating title/body text and handling dismissal.
@@ -27,12 +28,13 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
   - `Assets/Scripts/Data/TutorialIds.cs`
   - `Assets/Scripts/UI/TutorialPopupManager.cs`
   - `Assets/Scripts/UI/TutorialUIController.cs`
+  - `Assets/Scripts/UI/SettingsPanelController.cs`
   - `Assets/Scripts/Data/SaveManager.cs` (`ProfileSaveDataDTO.seenTutorialIds`, `ProfileSaveDataDTO.runCount`, `GetRunCount`, `IncrementRunCount`, `SaveProfile`)
   - `Assets/Scripts/Data/CombatConfig.cs` (`GetStartRoomForTier`)
   - `Assets/Scripts/UI/MarionetteSelectionController.cs` (`OnSelectionOpened`)
   - `Assets/Scripts/UI/CeciliaSkillSelectController.cs` (increments run count on new run)
   - `Assets/Scripts/Prototype/CombatSceneBootstrap.cs` (`InitializeBattle`)
-- Tests: `Assets/Editor/Tests/TutorialPopupManagerTests.cs`, `Assets/Editor/Tests/PlayerGameSettingsTests.cs`
+- Tests: `Assets/Editor/Tests/TutorialPopupManagerTests.cs`, `Assets/Editor/Tests/PlayerGameSettingsTests.cs`, `Assets/Editor/Tests/SettingsPanelControllerTests.cs`
 - Data: `Assets/Data/Tutorial Popup/TUT_*.asset`
 
 ## Responsibilities
@@ -92,7 +94,7 @@ Provide an event-driven, profile-persistent tutorial popup system that teaches c
 - Defeat during combat: Clears pending victory state and unshown combat queue so combat tutorials do not appear over the defeat screen.
 
 ## Acceptance Tests
-- Automated (`Assets/Editor/Tests/TutorialPopupManagerTests.cs`, 24 EditMode tests; `Assets/Editor/Tests/PlayerGameSettingsTests.cs`, 4 EditMode tests; `Assets/Editor/Tests/SaveManagerTests.cs`, 17 EditMode tests):
+- Automated (`Assets/Editor/Tests/TutorialPopupManagerTests.cs`, 24 EditMode tests; `Assets/Editor/Tests/PlayerGameSettingsTests.cs`, 4 EditMode tests; `Assets/Editor/Tests/SettingsPanelControllerTests.cs`, 5 EditMode tests; `Assets/Editor/Tests/SaveManagerTests.cs`, 17 EditMode tests):
   - Unknown ID ignored; valid ID instantiates centered popup with populated title/body; seen-once enforcement; FIFO ordering.
   - All 9 trigger conditions and negative boundary cases (above 50% HP, non-Cecilia damage, resisted status, <75% exhaustion, limit == 0, non-heal room, party counts 1/2/4, defeat).
   - Victory triggers deferred until `RunSessionManager.RoomComplete`.

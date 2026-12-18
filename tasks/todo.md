@@ -31,6 +31,7 @@
 - **Verification**:
   - `assets-refresh` compiled cleanly with zero errors.
   - `PlayerGameSettingsTests` (EditMode): **4 / 4 passed** (`0` failed).
+  - `SettingsPanelControllerTests` (EditMode): **5 / 5 passed** (`0` failed).
   - `TutorialPopupManagerTests` (EditMode): **24 / 24 passed** (`0` failed) — includes all 12 tutorials, Piles alive-enemy guard, and `TutorialDisplayMode` (`None`/`Core`/`Extra`) filtering.
   - `SaveManagerTests` (EditMode): **17 / 17 passed** (`0` failed) — includes `runCount` persistence.
   - `CombatSceneBootstrapFormationTests` (EditMode): **3 / 3 passed** (`0` failed).
