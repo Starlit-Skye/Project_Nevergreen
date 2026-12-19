@@ -35,3 +35,31 @@
   - `TutorialPopupManagerTests` (EditMode): **24 / 24 passed** (`0` failed) — includes all 12 tutorials, Piles alive-enemy guard, and `TutorialDisplayMode` (`None`/`Core`/`Extra`) filtering.
   - `SaveManagerTests` (EditMode): **17 / 17 passed** (`0` failed) — includes `runCount` persistence.
   - `CombatSceneBootstrapFormationTests` (EditMode): **3 / 3 passed** (`0` failed).
+
+
+---
+
+# Task: Move audio-setting persistence into `PlayerGameSettings` (v2)
+
+## Checklist
+- [x] **1.** Audited `Assets/**/*.unity`, `*.prefab`, `*.asset`, and `*.cs` for `SaveVolume` and `AudioConfig` volume field usages (none outside `AudioManager.cs` and `AudioConfig.cs`; `GlobalAudioConfig.asset` previously had `sfxVolume: 0.7`, overridden per approved `1f` default).
+- [x] **2.** Added `Audio Settings` section to `Assets/Scripts/Data/PlayerGameSettings.cs` (`MasterVolumeKey`, `BgmVolumeKey`, `SfxVolumeKey`, `Default*Volume = 1f`, clamped `MasterVolume` / `BgmVolume` / `SfxVolume` properties with `NaN` fallback and `PlayerPrefs.Save()`).
+- [x] **3.** Updated `Assets/Scripts/Data/AudioConfig.cs`: removed serialized volume fields and exposed read-through `MasterVolume`, `BgmVolume`, and `SfxVolume` properties delegating to `PlayerGameSettings`.
+- [x] **4.** Updated `Assets/Scripts/Audio/AudioManager.cs`: added private mixer parameter constants, updated `ApplySavedVolumes()` to read via `AudioConfig` properties, removed `SaveVolume`, and verified zero `PlayerPrefs` references remain.
+- [x] **5.** Extended `Assets/Editor/Tests/PlayerGameSettingsTests.cs` with 6 EditMode tests covering defaults, round-trip persistence, assigned clamping, corrupt stored value clamping/`NaN` fallback, backwards-compatible keys, and `AudioConfig` read-through (with full `SetUp`/`TearDown` backup/restore).
+- [x] **6.** Updated `Docs/specs/systems/SYSTEM_SPEC_AUDIO.md` to document `PlayerPrefs` via `PlayerGameSettings` as source of truth and `AudioConfig` read-through properties.
+- [x] **7.** Verified compilation (`assets-refresh`, zero compile errors in `console-get-logs`) and ran EditMode test suites (`tests-run`).
+
+## Review
+- **Implementation**:
+  - `PlayerGameSettings` (`Nevergreen.Data`) now owns `MasterVolume`, `BgmVolume`, and `SfxVolume` backed by `"MasterVolume"`, `"BGMVolume"`, and `"SFXVolume"` keys with `1f` defaults and `[0, 1]` clamping (+ `NaN` safety).
+  - `AudioConfig` exposes read-through `MasterVolume`, `BgmVolume`, and `SfxVolume` properties delegating directly to `PlayerGameSettings` (removing the duplicate serialized volume fields).
+  - `AudioManager` reads volumes through `config.MasterVolume` / `config.BgmVolume` / `config.SfxVolume`, defines private mixer parameter constants decoupled from persistence keys, removes `SaveVolume`, and has zero `PlayerPrefs` references.
+  - Updated `Docs/specs/systems/SYSTEM_SPEC_AUDIO.md` to match the new architecture.
+- **Verification**:
+  - `assets-refresh`: succeeded with zero compilation errors in Unity Console.
+  - `PlayerGameSettingsTests` (EditMode): **10 / 10 passed** (`0` failed).
+  - `AudioManagerTests` (EditMode): **8 / 8 passed** (`0` failed).
+  - `BattleMusicControllerTests` (EditMode): **3 / 3 passed** (`0` failed).
+  - `MainMenuMusicTests` (EditMode): **2 / 2 passed** (`0` failed).
+  - `SettingsPanelControllerTests` (EditMode): **5 / 5 passed** (`0` failed).

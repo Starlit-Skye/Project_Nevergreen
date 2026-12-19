@@ -223,18 +223,17 @@ namespace Nevergreen.Audio
 
         // --- Settings Management ---
 
+        private const string MasterVolumeMixerParam = "MasterVolume";
+        private const string BgmVolumeMixerParam = "BGMVolume";
+        private const string SfxVolumeMixerParam = "SFXVolume";
+
         public void ApplySavedVolumes()
         {
             if (config == null || config.mainMixer == null) return;
 
-            // Load from PlayerPrefs if available, else use config defaults
-            float masterVol = PlayerPrefs.GetFloat("MasterVolume", config.masterVolume);
-            float bgmVol = PlayerPrefs.GetFloat("BGMVolume", config.bgmVolume);
-            float sfxVol = PlayerPrefs.GetFloat("SFXVolume", config.sfxVolume);
-
-            SetVolume("MasterVolume", masterVol);
-            SetVolume("BGMVolume", bgmVol);
-            SetVolume("SFXVolume", sfxVol);
+            SetVolume(MasterVolumeMixerParam, config.MasterVolume);
+            SetVolume(BgmVolumeMixerParam, config.BgmVolume);
+            SetVolume(SfxVolumeMixerParam, config.SfxVolume);
         }
 
         public void SetVolume(string parameter, float linearValue)
@@ -243,12 +242,6 @@ namespace Nevergreen.Audio
 
             float dB = Mathf.Log10(Mathf.Max(0.0001f, linearValue)) * 20f;
             config.mainMixer.SetFloat(parameter, dB);
-        }
-
-        public void SaveVolume(string key, float linearValue)
-        {
-            PlayerPrefs.SetFloat(key, linearValue);
-            PlayerPrefs.Save();
         }
     }
 }
