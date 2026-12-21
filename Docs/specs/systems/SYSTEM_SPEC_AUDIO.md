@@ -2,8 +2,8 @@
 
 Owner: Engineering
 Status: active
-Last verified: 2026-05-15
-Verified commit: 4ea78565e7d646b5a59f1f7d7510b3765ed680ee
+Last verified: 2026-12-21
+Verified commit: 1e5b1e82aa7e71cde1bfd5b1139ce86772be9cf9 (pending current working tree changes)
 Target build: Unity 6000.3.9f1 (Windows)
 
 ## Purpose
@@ -24,11 +24,11 @@ Provide immersive audio feedback through dynamic background music (BGM) transiti
   - Voice acting/dialogue system.
 
 ## Source of Truth
-- Code: `Assets/Scripts/Audio/AudioManager.cs` (`Nevergreen.Audio.AudioManager`)
+- Code: `Assets/Scripts/Audio/AudioManager.cs` (`Nevergreen.Audio.AudioManager`), `Assets/Scripts/Data/PlayerGameSettings.cs` (`Nevergreen.Data.PlayerGameSettings`), `Assets/Scripts/Data/AudioConfig.cs` (`Nevergreen.Data.AudioConfig`)
 - Integration: `Assets/Scripts/Combat/BattleMusicController.cs` (`Nevergreen.Combat.BattleMusicController`), `Assets/Scripts/UI/MainMenuMusicController.cs` (`Nevergreen.UI.MainMenuMusicController`)
-- Tests: `Assets/Editor/Tests/AudioManagerTests.cs`, `Assets/Editor/Tests/BattleMusicControllerTests.cs`, `Assets/Editor/Tests/MainMenuMusicTests.cs`
+- Tests: `Assets/Editor/Tests/AudioManagerTests.cs`, `Assets/Editor/Tests/PlayerGameSettingsTests.cs`, `Assets/Editor/Tests/BattleMusicControllerTests.cs`, `Assets/Editor/Tests/MainMenuMusicTests.cs`
 - Design: `Docs/specs/mechanics/MECHANIC_SPEC_COMBAT_CORE.md` (Event hooks)
-- Data: `Assets/Data/AudioConfig.asset` (BGM/Mixer configuration)
+- Data: `Assets/Data/GlobalAudioConfig.asset` (BGM/Mixer configuration)
 
 ## Responsibilities
 - **BGM Management**: Handle seamless transitions using a dual-source overlapping crossfade.
@@ -36,13 +36,15 @@ Provide immersive audio feedback through dynamic background music (BGM) transiti
 - **SFX Playback**: Execute one-shot sounds for character actions and UI using `PlayOneShot` on a dedicated SFX source.
 - **State Control**: React to Main Menu loads via `MainMenuMusicController`, and combat/exploration states via `BattleMusicController` checking `RunSessionManager.RoomCompleted` and reacting to `BattleSystem` events.
 - **Audio Mixing**: Convert linear volume (0-1) to logarithmic decibels (-80dB to 0dB) for `AudioMixer` parameters.
-- **Persistence**: Save and load volume settings to `PlayerPrefs` via the `AudioConfig` ScriptableObject.
+- **Persistence**: `PlayerPrefs` is the single source of truth for volume settings, accessed exclusively through `PlayerGameSettings` (`MasterVolume`, `BgmVolume`, `SfxVolume`, defaulting to `1f` and clamped to `[0, 1]`). `AudioConfig` exposes read-through properties delegating to `PlayerGameSettings`, and `AudioManager.ApplySavedVolumes()` applies those values to the `AudioMixer`. `SettingsPanelController` writes default-relative slider values via `PlayerGameSettings` and immediately calls `AudioManager.Instance.ApplySavedVolumes()` for real-time updates.
 
 ## Data Model
+- **PlayerGameSettings (Static)**:
+  - `MasterVolume`: float (0-1, backed by `PlayerPrefs` key `"MasterVolume"`, default `1f`)
+  - `BgmVolume`: float (0-1, backed by `PlayerPrefs` key `"BGMVolume"`, default `1f`)
+  - `SfxVolume`: float (0-1, backed by `PlayerPrefs` key `"SFXVolume"`, default `1f`)
 - **AudioConfig (SO)**:
-  - `masterVolume`: float (0-1)
-  - `bgmVolume`: float (0-1)
-  - `sfxVolume`: float (0-1)
+  - `MasterVolume` / `BgmVolume` / `SfxVolume`: read-through properties delegating to `PlayerGameSettings`
   - `mainMixer`: AudioMixer (Reference to Unity AudioMixer asset)
   - `defaultMainMenuMusic`: AudioClip
   - `defaultExplorationMusic`: AudioClip
@@ -100,6 +102,7 @@ Provide immersive audio feedback through dynamic background music (BGM) transiti
 - Logs: `[Audio] Transitioning to BattleMusic`, `[Audio] Loop triggered for: <ClipName>`.
 
 ## Acceptance Tests
+- Automated: `PlayerGameSettingsTests` verifying audio volume defaults, round-trip persistence, clamping, backwards-compatible keys, and `AudioConfig` read-through.
 - Automated: `AudioManagerTests` verifying routine cleanup and idempotency.
 - Automated: `BattleMusicControllerTests` verifying battle event integration.
 - Playtest: Trigger combat and verify exploration BGM fades into battle BGM.

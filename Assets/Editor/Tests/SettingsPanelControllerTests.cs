@@ -4,6 +4,8 @@ using NUnit.Framework;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
+using Nevergreen.Audio;
 using Nevergreen.Data;
 using Nevergreen.UI;
 
@@ -14,10 +16,19 @@ namespace Nevergreen.Tests
     {
         private bool _hadPreviousMode;
         private int _previousModeRaw;
+        private bool _hadPreviousMasterVolume;
+        private float _previousMasterVolume;
+        private bool _hadPreviousBgmVolume;
+        private float _previousBgmVolume;
+        private bool _hadPreviousSfxVolume;
+        private float _previousSfxVolume;
 
         private GameObject _panelGo;
         private SettingsPanelController _controller;
         private TMP_Dropdown _dropdown;
+        private Slider _masterSlider;
+        private Slider _bgmSlider;
+        private Slider _sfxSlider;
 
         [SetUp]
         public void SetUp()
@@ -27,7 +38,29 @@ namespace Nevergreen.Tests
             {
                 _previousModeRaw = PlayerPrefs.GetInt(PlayerGameSettings.TutorialDisplayModeKey);
             }
+
+            _hadPreviousMasterVolume = PlayerPrefs.HasKey(PlayerGameSettings.MasterVolumeKey);
+            if (_hadPreviousMasterVolume)
+            {
+                _previousMasterVolume = PlayerPrefs.GetFloat(PlayerGameSettings.MasterVolumeKey);
+            }
+
+            _hadPreviousBgmVolume = PlayerPrefs.HasKey(PlayerGameSettings.BgmVolumeKey);
+            if (_hadPreviousBgmVolume)
+            {
+                _previousBgmVolume = PlayerPrefs.GetFloat(PlayerGameSettings.BgmVolumeKey);
+            }
+
+            _hadPreviousSfxVolume = PlayerPrefs.HasKey(PlayerGameSettings.SfxVolumeKey);
+            if (_hadPreviousSfxVolume)
+            {
+                _previousSfxVolume = PlayerPrefs.GetFloat(PlayerGameSettings.SfxVolumeKey);
+            }
+
             PlayerPrefs.DeleteKey(PlayerGameSettings.TutorialDisplayModeKey);
+            PlayerPrefs.DeleteKey(PlayerGameSettings.MasterVolumeKey);
+            PlayerPrefs.DeleteKey(PlayerGameSettings.BgmVolumeKey);
+            PlayerPrefs.DeleteKey(PlayerGameSettings.SfxVolumeKey);
 
             _panelGo = new GameObject("SettingsPanel", typeof(RectTransform));
             _controller = _panelGo.AddComponent<SettingsPanelController>();
@@ -42,7 +75,14 @@ namespace Nevergreen.Tests
                 new TMP_Dropdown.OptionData("Extra")
             };
 
+            _masterSlider = CreateSlider("MasterVolumeSlider", _panelGo.transform);
+            _bgmSlider = CreateSlider("BgmVolumeSlider", _panelGo.transform);
+            _sfxSlider = CreateSlider("SfxVolumeSlider", _panelGo.transform);
+
             SetPrivateField(_controller, "tutorialTypeDropdown", _dropdown);
+            SetPrivateField(_controller, "masterVolumeSlider", _masterSlider);
+            SetPrivateField(_controller, "bgmVolumeSlider", _bgmSlider);
+            SetPrivateField(_controller, "sfxVolumeSlider", _sfxSlider);
         }
 
         [TearDown]
@@ -53,14 +93,59 @@ namespace Nevergreen.Tests
                 Object.DestroyImmediate(_panelGo);
             }
 
-            if (_hadPreviousMode)
+            CleanupAudioManagerSingleton();
+
+            RestoreIntKey(PlayerGameSettings.TutorialDisplayModeKey, _hadPreviousMode, _previousModeRaw);
+            RestoreFloatKey(PlayerGameSettings.MasterVolumeKey, _hadPreviousMasterVolume, _previousMasterVolume);
+            RestoreFloatKey(PlayerGameSettings.BgmVolumeKey, _hadPreviousBgmVolume, _previousBgmVolume);
+            RestoreFloatKey(PlayerGameSettings.SfxVolumeKey, _hadPreviousSfxVolume, _previousSfxVolume);
+            PlayerPrefs.Save();
+        }
+
+        private static Slider CreateSlider(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var slider = go.AddComponent<Slider>();
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            return slider;
+        }
+
+        private static void CleanupAudioManagerSingleton()
+        {
+            var instanceField = typeof(AudioManager).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static);
+            if (instanceField == null) return;
+
+            var instance = instanceField.GetValue(null) as AudioManager;
+            if (instance != null && instance.gameObject != null && !EditorUtility.IsPersistent(instance.gameObject))
             {
-                PlayerPrefs.SetInt(PlayerGameSettings.TutorialDisplayModeKey, _previousModeRaw);
-                PlayerPrefs.Save();
+                Object.DestroyImmediate(instance.gameObject);
+            }
+            instanceField.SetValue(null, null);
+        }
+
+        private static void RestoreIntKey(string key, bool hadPrevious, int previousValue)
+        {
+            if (hadPrevious)
+            {
+                PlayerPrefs.SetInt(key, previousValue);
             }
             else
             {
-                PlayerPrefs.DeleteKey(PlayerGameSettings.TutorialDisplayModeKey);
+                PlayerPrefs.DeleteKey(key);
+            }
+        }
+
+        private static void RestoreFloatKey(string key, bool hadPrevious, float previousValue)
+        {
+            if (hadPrevious)
+            {
+                PlayerPrefs.SetFloat(key, previousValue);
+            }
+            else
+            {
+                PlayerPrefs.DeleteKey(key);
             }
         }
 
@@ -75,6 +160,13 @@ namespace Nevergreen.Tests
         {
             var method = typeof(SettingsPanelController).GetMethod("OnEnable", BindingFlags.NonPublic | BindingFlags.Instance);
             Assert.IsNotNull(method, "OnEnable method not found.");
+            method.Invoke(controller, null);
+        }
+
+        private static void InvokeOnDisable(SettingsPanelController controller)
+        {
+            var method = typeof(SettingsPanelController).GetMethod("OnDisable", BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.IsNotNull(method, "OnDisable method not found.");
             method.Invoke(controller, null);
         }
 
@@ -139,6 +231,158 @@ namespace Nevergreen.Tests
         {
             SetPrivateField(_controller, "tutorialTypeDropdown", null);
             Assert.DoesNotThrow(() => InvokeOnEnable(_controller));
+        }
+
+        [Test]
+        public void OnEnable_WithNoSavedVolumes_SetsSlidersToFullWithoutNotifyOrWritingPlayerPrefs()
+        {
+            _masterSlider.SetValueWithoutNotify(0.2f);
+            _bgmSlider.SetValueWithoutNotify(0.3f);
+            _sfxSlider.SetValueWithoutNotify(0.4f);
+
+            bool callbackFired = false;
+            _masterSlider.onValueChanged.AddListener(_ => callbackFired = true);
+            _bgmSlider.onValueChanged.AddListener(_ => callbackFired = true);
+            _sfxSlider.onValueChanged.AddListener(_ => callbackFired = true);
+
+            InvokeOnEnable(_controller);
+
+            Assert.AreEqual(1f, _masterSlider.value, 0.0001f);
+            Assert.AreEqual(1f, _bgmSlider.value, 0.0001f);
+            Assert.AreEqual(1f, _sfxSlider.value, 0.0001f);
+            Assert.IsFalse(callbackFired, "Opening the panel must not fire slider onValueChanged.");
+            Assert.IsFalse(PlayerPrefs.HasKey(PlayerGameSettings.MasterVolumeKey), "Opening the panel must not write MasterVolume.");
+            Assert.IsFalse(PlayerPrefs.HasKey(PlayerGameSettings.BgmVolumeKey), "Opening the panel must not write BGMVolume.");
+            Assert.IsFalse(PlayerPrefs.HasKey(PlayerGameSettings.SfxVolumeKey), "Opening the panel must not write SFXVolume.");
+        }
+
+        [Test]
+        public void OnEnable_SyncsVolumeSlidersToSavedSettings()
+        {
+            PlayerGameSettings.MasterVolume = 0.8f;
+            PlayerGameSettings.BgmVolume = 0.5f;
+            PlayerGameSettings.SfxVolume = 0.25f;
+
+            InvokeOnEnable(_controller);
+
+            Assert.AreEqual(
+                SettingsPanelController.VolumeToSlider(0.8f, PlayerGameSettings.DefaultMasterVolume),
+                _masterSlider.value,
+                0.0001f);
+            Assert.AreEqual(
+                SettingsPanelController.VolumeToSlider(0.5f, PlayerGameSettings.DefaultBgmVolume),
+                _bgmSlider.value,
+                0.0001f);
+            Assert.AreEqual(
+                SettingsPanelController.VolumeToSlider(0.25f, PlayerGameSettings.DefaultSfxVolume),
+                _sfxSlider.value,
+                0.0001f);
+        }
+
+        [Test]
+        public void OnEnable_ReSyncsVolumeSlidersAfterExternalChange()
+        {
+            PlayerGameSettings.MasterVolume = 0.9f;
+            PlayerGameSettings.BgmVolume = 0.6f;
+            PlayerGameSettings.SfxVolume = 0.3f;
+            InvokeOnEnable(_controller);
+
+            // External change while panel was closed
+            PlayerGameSettings.MasterVolume = 0.2f;
+            PlayerGameSettings.BgmVolume = 0.7f;
+            PlayerGameSettings.SfxVolume = 0.4f;
+            InvokeOnEnable(_controller);
+
+            Assert.AreEqual(0.2f, _masterSlider.value, 0.0001f);
+            Assert.AreEqual(0.7f, _bgmSlider.value, 0.0001f);
+            Assert.AreEqual(0.4f, _sfxSlider.value, 0.0001f);
+        }
+
+        [Test]
+        public void OnVolumeChanged_PersistsScaledVolumeForAllChannels()
+        {
+            _controller.OnMasterVolumeChanged(0.8f);
+            _controller.OnBgmVolumeChanged(0.5f);
+            _controller.OnSfxVolumeChanged(0.25f);
+
+            Assert.AreEqual(
+                SettingsPanelController.SliderToVolume(0.8f, PlayerGameSettings.DefaultMasterVolume),
+                PlayerGameSettings.MasterVolume,
+                0.0001f);
+            Assert.AreEqual(
+                SettingsPanelController.SliderToVolume(0.5f, PlayerGameSettings.DefaultBgmVolume),
+                PlayerGameSettings.BgmVolume,
+                0.0001f);
+            Assert.AreEqual(
+                SettingsPanelController.SliderToVolume(0.25f, PlayerGameSettings.DefaultSfxVolume),
+                PlayerGameSettings.SfxVolume,
+                0.0001f);
+        }
+
+        [Test]
+        public void OnEnable_WithNullVolumeSliders_DoesNotThrow()
+        {
+            SetPrivateField(_controller, "masterVolumeSlider", null);
+            SetPrivateField(_controller, "bgmVolumeSlider", null);
+            SetPrivateField(_controller, "sfxVolumeSlider", null);
+
+            Assert.DoesNotThrow(() => InvokeOnEnable(_controller));
+        }
+
+        [Test]
+        public void SliderToVolume_ScalesRelativeToDefault()
+        {
+            Assert.AreEqual(0.8f, SettingsPanelController.SliderToVolume(0.8f, 1f), 0.0001f);
+            Assert.AreEqual(0.56f, SettingsPanelController.SliderToVolume(0.8f, 0.7f), 0.0001f);
+            Assert.AreEqual(0f, SettingsPanelController.SliderToVolume(0f, 0.7f), 0.0001f);
+            Assert.AreEqual(0.7f, SettingsPanelController.SliderToVolume(1f, 0.7f), 0.0001f);
+            Assert.AreEqual(0.7f, SettingsPanelController.SliderToVolume(1.5f, 0.7f), 0.0001f);
+            Assert.AreEqual(0f, SettingsPanelController.SliderToVolume(-0.2f, 0.7f), 0.0001f);
+            Assert.AreEqual(0f, SettingsPanelController.SliderToVolume(0.8f, 0f), 0.0001f);
+            Assert.AreEqual(0f, SettingsPanelController.SliderToVolume(float.NaN, 0.7f), 0.0001f);
+        }
+
+        [Test]
+        public void VolumeToSlider_NormalizesRelativeToDefaultAndClamps()
+        {
+            Assert.AreEqual(0.8f, SettingsPanelController.VolumeToSlider(0.8f, 1f), 0.0001f);
+            Assert.AreEqual(0.8f, SettingsPanelController.VolumeToSlider(0.56f, 0.7f), 0.0001f);
+            Assert.AreEqual(0f, SettingsPanelController.VolumeToSlider(0f, 0.7f), 0.0001f);
+            Assert.AreEqual(1f, SettingsPanelController.VolumeToSlider(0.7f, 0.7f), 0.0001f);
+            // Saved volume above default clamps slider to 100%
+            Assert.AreEqual(1f, SettingsPanelController.VolumeToSlider(1f, 0.7f), 0.0001f);
+            Assert.AreEqual(0f, SettingsPanelController.VolumeToSlider(-0.5f, 0.7f), 0.0001f);
+            Assert.AreEqual(0f, SettingsPanelController.VolumeToSlider(0.5f, 0f), 0.0001f);
+            Assert.AreEqual(0f, SettingsPanelController.VolumeToSlider(float.NaN, 0.7f), 0.0001f);
+        }
+
+        [Test]
+        public void SliderValueChanged_AfterOnEnable_UpdatesPlayerGameSettingsToZero()
+        {
+            InvokeOnEnable(_controller);
+
+            _masterSlider.value = 0f;
+            _bgmSlider.value = 0f;
+            _sfxSlider.value = 0f;
+
+            Assert.AreEqual(0f, PlayerGameSettings.MasterVolume, 0.0001f);
+            Assert.AreEqual(0f, PlayerGameSettings.BgmVolume, 0.0001f);
+            Assert.AreEqual(0f, PlayerGameSettings.SfxVolume, 0.0001f);
+        }
+
+        [Test]
+        public void OnDisable_UnsubscribesVolumeSliders()
+        {
+            InvokeOnEnable(_controller);
+            InvokeOnDisable(_controller);
+
+            _masterSlider.value = 0.2f;
+            _bgmSlider.value = 0.3f;
+            _sfxSlider.value = 0.4f;
+
+            Assert.IsFalse(PlayerPrefs.HasKey(PlayerGameSettings.MasterVolumeKey));
+            Assert.IsFalse(PlayerPrefs.HasKey(PlayerGameSettings.BgmVolumeKey));
+            Assert.IsFalse(PlayerPrefs.HasKey(PlayerGameSettings.SfxVolumeKey));
         }
     }
 }

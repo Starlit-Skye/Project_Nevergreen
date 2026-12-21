@@ -60,6 +60,59 @@ namespace Nevergreen.Data
                     return true;
             }
         }
+
+        // --- Audio Settings ---
+
+        public const string MasterVolumeKey = "MasterVolume";
+        public const string BgmVolumeKey = "BGMVolume";
+        public const string SfxVolumeKey = "SFXVolume";
+
+        public const float DefaultMasterVolume = 1f;
+        public const float DefaultBgmVolume = 1f;
+        public const float DefaultSfxVolume = 1f;
+
+        /// <summary>
+        /// Gets or sets the master volume (0.0 to 1.0, persisted in PlayerPrefs).
+        /// Defaults to <see cref="DefaultMasterVolume"/> if unset and clamps values to [0, 1].
+        /// </summary>
+        public static float MasterVolume
+        {
+            get => GetVolume(MasterVolumeKey, DefaultMasterVolume);
+            set => SetVolume(MasterVolumeKey, value, DefaultMasterVolume);
+        }
+
+        /// <summary>
+        /// Gets or sets the BGM volume (0.0 to 1.0, persisted in PlayerPrefs).
+        /// Defaults to <see cref="DefaultBgmVolume"/> if unset and clamps values to [0, 1].
+        /// </summary>
+        public static float BgmVolume
+        {
+            get => GetVolume(BgmVolumeKey, DefaultBgmVolume);
+            set => SetVolume(BgmVolumeKey, value, DefaultBgmVolume);
+        }
+
+        /// <summary>
+        /// Gets or sets the SFX volume (0.0 to 1.0, persisted in PlayerPrefs).
+        /// Defaults to <see cref="DefaultSfxVolume"/> if unset and clamps values to [0, 1].
+        /// </summary>
+        public static float SfxVolume
+        {
+            get => GetVolume(SfxVolumeKey, DefaultSfxVolume);
+            set => SetVolume(SfxVolumeKey, value, DefaultSfxVolume);
+        }
+
+        private static float GetVolume(string key, float defaultValue)
+        {
+            float raw = PlayerPrefs.GetFloat(key, defaultValue);
+            return float.IsNaN(raw) ? defaultValue : Mathf.Clamp01(raw);
+        }
+
+        private static void SetVolume(string key, float value, float defaultValue)
+        {
+            float clamped = float.IsNaN(value) ? defaultValue : Mathf.Clamp01(value);
+            PlayerPrefs.SetFloat(key, clamped);
+            PlayerPrefs.Save();
+        }
     }
 }
 

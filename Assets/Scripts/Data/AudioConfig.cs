@@ -9,10 +9,20 @@ namespace Nevergreen.Data
         [Header("Mixer")]
         public AudioMixer mainMixer;
 
-        [Header("Volume Settings (0.0 to 1.0)")]
-        [Range(0f, 1f)] public float masterVolume = 1f;
-        [Range(0f, 1f)] public float bgmVolume = 1f;
-        [Range(0f, 1f)] public float sfxVolume = 1f;
+        /// <summary>
+        /// Current master volume (0.0 to 1.0), read from <see cref="PlayerGameSettings"/>.
+        /// </summary>
+        public float MasterVolume => PlayerGameSettings.MasterVolume;
+
+        /// <summary>
+        /// Current BGM volume (0.0 to 1.0), read from <see cref="PlayerGameSettings"/>.
+        /// </summary>
+        public float BgmVolume => PlayerGameSettings.BgmVolume;
+
+        /// <summary>
+        /// Current SFX volume (0.0 to 1.0), read from <see cref="PlayerGameSettings"/>.
+        /// </summary>
+        public float SfxVolume => PlayerGameSettings.SfxVolume;
 
         [Header("Default Music")]
         public AudioClip defaultMainMenuMusic;
