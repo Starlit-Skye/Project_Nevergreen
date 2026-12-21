@@ -2,7 +2,7 @@
 
 Owner: Engineering
 Status: active
-Last verified: 2026-12-19
+Last verified: 2026-12-21
 Verified commit: 1e5b1e82aa7e71cde1bfd5b1139ce86772be9cf9 (pending current working tree changes)
 Target build: Unity 6000.3.9f1 (Windows)
 
@@ -36,7 +36,7 @@ Provide immersive audio feedback through dynamic background music (BGM) transiti
 - **SFX Playback**: Execute one-shot sounds for character actions and UI using `PlayOneShot` on a dedicated SFX source.
 - **State Control**: React to Main Menu loads via `MainMenuMusicController`, and combat/exploration states via `BattleMusicController` checking `RunSessionManager.RoomCompleted` and reacting to `BattleSystem` events.
 - **Audio Mixing**: Convert linear volume (0-1) to logarithmic decibels (-80dB to 0dB) for `AudioMixer` parameters.
-- **Persistence**: `PlayerPrefs` is the single source of truth for volume settings, accessed exclusively through `PlayerGameSettings` (`MasterVolume`, `BgmVolume`, `SfxVolume`, defaulting to `1f` and clamped to `[0, 1]`). `AudioConfig` exposes read-through properties delegating to `PlayerGameSettings`, and `AudioManager.ApplySavedVolumes()` applies those values to the `AudioMixer`. Future settings UI writes volumes directly via `PlayerGameSettings`.
+- **Persistence**: `PlayerPrefs` is the single source of truth for volume settings, accessed exclusively through `PlayerGameSettings` (`MasterVolume`, `BgmVolume`, `SfxVolume`, defaulting to `1f` and clamped to `[0, 1]`). `AudioConfig` exposes read-through properties delegating to `PlayerGameSettings`, and `AudioManager.ApplySavedVolumes()` applies those values to the `AudioMixer`. `SettingsPanelController` writes default-relative slider values via `PlayerGameSettings` and immediately calls `AudioManager.Instance.ApplySavedVolumes()` for real-time updates.
 
 ## Data Model
 - **PlayerGameSettings (Static)**:

@@ -63,3 +63,22 @@
   - `BattleMusicControllerTests` (EditMode): **3 / 3 passed** (`0` failed).
   - `MainMenuMusicTests` (EditMode): **2 / 2 passed** (`0` failed).
   - `SettingsPanelControllerTests` (EditMode): **5 / 5 passed** (`0` failed).
+
+
+---
+
+# Task: Volume sliders in `SettingsPanelController`
+
+## Checklist
+- [x] **1.** Added `masterVolumeSlider`, `bgmVolumeSlider`, `sfxVolumeSlider` serialized fields, `OnEnable` sync (`SetValueWithoutNotify`), real-time `OnMasterVolumeChanged`/`OnBgmVolumeChanged`/`OnSfxVolumeChanged` handlers (writing `PlayerGameSettings` and calling `AudioManager.Instance.ApplySavedVolumes()`), and `internal static` `SliderToVolume`/`VolumeToSlider` helpers in `Assets/Scripts/UI/SettingsPanelController.cs` (with `Assets/Scripts/AssemblyInfo.cs` exposing internals to `Assembly-CSharp-Editor`).
+- [x] **2.** Extended `Assets/Editor/Tests/SettingsPanelControllerTests.cs` with 7 EditMode tests covering slider sync on open, external change re-sync, volume persistence, null safety, and default-relative conversion math (including `0.7f` default -> `0.8f` slider = `0.56f`).
+- [x] **3.** Skipped `MainMenu.unity` slider layout/wiring per user direction ("ill add it myself").
+- [x] **4.** Updated `Docs/specs/systems/SYSTEM_SPEC_PLAYER_GAME_SETTINGS.md` and `Docs/specs/systems/SYSTEM_SPEC_AUDIO.md`.
+- [x] **5.** Verified clean compilation (`assets-refresh`) and ran EditMode test suites (`tests-run`).
+
+## Review
+- **Verification**:
+  - `assets-refresh`: compiled cleanly with zero script compilation errors.
+  - `SettingsPanelControllerTests` (EditMode): **12 / 12 passed** (`0` failed).
+  - `PlayerGameSettingsTests` (EditMode): **10 / 10 passed** (`0` failed).
+  - `AudioManagerTests` (EditMode): **8 / 8 passed** (`0` failed).

@@ -61,6 +61,12 @@ namespace Nevergreen.Audio
             ApplySavedVolumes();
         }
 
+        private void Start()
+        {
+            // Re-apply in Start so the AudioMixer's initial snapshot cannot override saved volumes.
+            ApplySavedVolumes();
+        }
+
         public void EnsureAudioSources()
         {
             if (config == null)

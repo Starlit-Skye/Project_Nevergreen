@@ -2,7 +2,7 @@
 
 Owner: Engineering
 Status: active
-Last verified: 2026-12-19
+Last verified: 2026-12-21
 Verified commit: 1e5b1e82aa7e71cde1bfd5b1139ce86772be9cf9 (pending current working tree changes)
 Target build: Unity 6000.3.9f1 (Windows)
 
@@ -18,7 +18,7 @@ Provide a single, centralized `PlayerPrefs`-backed source of truth for client-si
 - Out of scope:
   - Run or profile progression persistence (handled by `SaveManager` / `profile.dat`).
   - Audio mixing, playback, or dB conversion (handled by `AudioManager`).
-  - Settings UI layout, slider binding, or live preview (audio UI not yet implemented).
+  - Settings UI scene layout/visual styling (wired in scene to `SettingsPanelController`).
   - Keybindings, graphics, or localization settings (not yet implemented).
 
 ## Source of Truth
@@ -70,7 +70,7 @@ All settings are stored in Unity `PlayerPrefs` as static properties on `Nevergre
 - No C# events or callbacks are raised by `PlayerGameSettings`.
 - **Write Pattern**: UI controllers (e.g., `SettingsPanelController`) assign properties directly in response to UI events.
   - Tutorial: `SettingsPanelController.OnTutorialDisplayModeChanged(int)` writes `PlayerGameSettings.TutorialDisplayMode`.
-  - Audio (future UI): Write `PlayerGameSettings.MasterVolume` / `BgmVolume` / `SfxVolume`, then call `AudioManager.ApplySavedVolumes()` (or `AudioManager.SetVolume` for live preview).
+  - Audio: `SettingsPanelController.OnMasterVolumeChanged(float)` / `OnBgmVolumeChanged(float)` / `OnSfxVolumeChanged(float)` scale the normalized slider `[0, 1]` by the channel's `Default*Volume`, write `PlayerGameSettings.MasterVolume` / `BgmVolume` / `SfxVolume`, and call `AudioManager.Instance.ApplySavedVolumes()` for real-time mixer updates. On panel open (`OnEnable`), each slider re-syncs via `SetValueWithoutNotify(volume / defaultVolume)`.
 - **Read Pattern**:
   - `TutorialPopupManager` queries `PlayerGameSettings.ShouldDisplayTutorial(data.type)` before showing popups.
   - `AudioConfig` exposes read-through properties (`MasterVolume`, `BgmVolume`, `SfxVolume`) delegating to `PlayerGameSettings`.
@@ -106,10 +106,10 @@ All settings are stored in Unity `PlayerPrefs` as static properties on `Nevergre
 - Automated: `PlayerGameSettingsTests` (EditMode):
   - Tutorial defaults to `Extra` when unset, round-trips all enum values, falls back to `Extra` on invalid stored ints, and matches `ShouldDisplayTutorial` truth table.
   - Audio volumes default to `1f` when unset, round-trip all channels, clamp out-of-range assigned values (`NaN` falls back to default), clamp/`NaN`-fallback corrupt stored values on read, preserve backwards-compatible key constants, and propagate through `AudioConfig` read-through properties.
-- Automated: `SettingsPanelControllerTests` (EditMode) verifying UI dropdown sync and writes to `PlayerGameSettings`.
+- Automated: `SettingsPanelControllerTests` (EditMode) verifying UI dropdown and audio volume slider sync on open, default-relative conversion math, and writes to `PlayerGameSettings`.
 
 ## Missing Evidence
-- **Audio Settings UI**: UI sliders/controllers that write `MasterVolume`, `BgmVolume`, and `SfxVolume` and trigger live mixer updates are not yet implemented.
+- **Scene Slider Wiring**: UI `Slider` GameObjects in `MainMenu.unity` must be created and bound to `SettingsPanelController`'s `masterVolumeSlider` / `bgmVolumeSlider` / `sfxVolumeSlider` fields and `On*VolumeChanged` callbacks in the Inspector.
 - **Change Notification**: No change event exists yet; callers must explicitly re-apply settings (e.g., `AudioManager.ApplySavedVolumes()`) after writing.
 
 ## Validation
