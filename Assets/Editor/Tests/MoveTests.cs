@@ -1,7 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Nevergreen.Combat;
 using Nevergreen.Data;
 
@@ -41,6 +44,11 @@ namespace Nevergreen.Tests
             enemyTeamField.SetValue(bs, enemyTeam);
 
             var animQueue = bsGo.AddComponent<AnimationQueueProcessor>();
+            bs.animationQueue = animQueue;
+
+            var formationManagerField = typeof(BattleSystem).GetField("_formationManager", BindingFlags.NonPublic | BindingFlags.Instance);
+            var formationManager = (FormationManager)formationManagerField.GetValue(bs);
+            formationManager.Initialize(animQueue);
 
             return bs;
         }
@@ -247,6 +255,205 @@ namespace Nevergreen.Tests
 
             CombatStats stats = target.GetEffectiveStats();
             Assert.IsTrue(stats.moveResist >= 300, $"Pile should have high move resist. Actual: {stats.moveResist}");
+        }
+
+        private List<IAnimationStep> GetParallelChildSteps(ParallelStep parallelStep)
+        {
+            var stepsField = typeof(ParallelStep).GetField("_steps", BindingFlags.NonPublic | BindingFlags.Instance);
+            return (List<IAnimationStep>)stepsField.GetValue(parallelStep);
+        }
+
+        private string GetAnimatorStepStateName(AnimatorStep step)
+        {
+            var stateField = typeof(AnimatorStep).GetField("_stateName", BindingFlags.NonPublic | BindingFlags.Instance);
+            return (string)stateField.GetValue(step);
+        }
+
+        private void SetupMoveClipsAndAnimator(CombatCharacter character, AnimationClip forwardClip, AnimationClip backwardClip, bool addAnimator = true)
+        {
+            if (character.characterData == null)
+            {
+                character.characterData = ScriptableObject.CreateInstance<CharacterData>();
+                character.characterData.displayName = character.name;
+            }
+            character.characterData.moveForwardClip = forwardClip;
+            character.characterData.moveBackwardClip = backwardClip;
+            if (addAnimator)
+            {
+                var animProp = typeof(CombatCharacter).GetProperty("animator", BindingFlags.Public | BindingFlags.Instance);
+                animProp.SetValue(character, character.gameObject.AddComponent<Animator>());
+            }
+        }
+
+        private void PreparePlayerTurn(BattleSystem bs, CombatCharacter actor)
+        {
+            var currentActorProp = typeof(BattleSystem).GetProperty("CurrentActor", BindingFlags.Public | BindingFlags.Instance);
+            currentActorProp.SetValue(bs, actor);
+
+            var waitingField = typeof(BattleSystem).GetField("_waitingForPlayerInput", BindingFlags.NonPublic | BindingFlags.Instance);
+            waitingField.SetValue(bs, true);
+        }
+
+        [Test]
+        public void MoveOption_Forward_EnqueuesForwardAnimatorStepForMoverOnly()
+        {
+            var char1 = CombatTestHelper.CreateCombatCharacter("P1", Team.Player, 1);
+            var char2 = CombatTestHelper.CreateCombatCharacter("P2", Team.Player, 2);
+
+            var forwardClip = new AnimationClip { name = "AN_move_forward" };
+            var backwardClip = new AnimationClip { name = "AN_move_backward" };
+            SetupMoveClipsAndAnimator(char1, forwardClip, backwardClip);
+            SetupMoveClipsAndAnimator(char2, forwardClip, backwardClip);
+
+            var playerTeam = new List<CombatCharacter> { char1, char2 };
+            var bs = CreateBattleSystem(playerTeam, new List<CombatCharacter>());
+
+            IAnimationStep enqueued = null;
+            bs.animationQueue.OnAnimationEnqueued += (step, _) => enqueued = step;
+
+            PreparePlayerTurn(bs, char2);
+            bs.SubmitMoveAction(char1); // P2 moves forward from rank 2 to rank 1
+
+            Assert.IsInstanceOf<ParallelStep>(enqueued, "Move should enqueue a ParallelStep.");
+            var childSteps = GetParallelChildSteps((ParallelStep)enqueued);
+            var animSteps = childSteps.OfType<AnimatorStep>().ToList();
+
+            Assert.AreEqual(1, animSteps.Count, "Only the mover should get an AnimatorStep.");
+            Assert.AreEqual("Move_P2_anim", animSteps[0].Name);
+            Assert.AreEqual("AN_move_forward", GetAnimatorStepStateName(animSteps[0]));
+
+            Object.DestroyImmediate(forwardClip);
+            Object.DestroyImmediate(backwardClip);
+            Object.DestroyImmediate(char1.gameObject);
+            Object.DestroyImmediate(char2.gameObject);
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void MoveOption_Backward_EnqueuesBackwardAnimatorStepForMoverOnly()
+        {
+            var char1 = CombatTestHelper.CreateCombatCharacter("P1", Team.Player, 1);
+            var char2 = CombatTestHelper.CreateCombatCharacter("P2", Team.Player, 2);
+
+            var forwardClip = new AnimationClip { name = "AN_move_forward" };
+            var backwardClip = new AnimationClip { name = "AN_move_backward" };
+            SetupMoveClipsAndAnimator(char1, forwardClip, backwardClip);
+            SetupMoveClipsAndAnimator(char2, forwardClip, backwardClip);
+
+            var playerTeam = new List<CombatCharacter> { char1, char2 };
+            var bs = CreateBattleSystem(playerTeam, new List<CombatCharacter>());
+
+            IAnimationStep enqueued = null;
+            bs.animationQueue.OnAnimationEnqueued += (step, _) => enqueued = step;
+
+            PreparePlayerTurn(bs, char1);
+            bs.SubmitMoveAction(char2); // P1 moves backward from rank 1 to rank 2
+
+            Assert.IsInstanceOf<ParallelStep>(enqueued, "Move should enqueue a ParallelStep.");
+            var childSteps = GetParallelChildSteps((ParallelStep)enqueued);
+            var animSteps = childSteps.OfType<AnimatorStep>().ToList();
+
+            Assert.AreEqual(1, animSteps.Count, "Only the mover should get an AnimatorStep.");
+            Assert.AreEqual("Move_P1_anim", animSteps[0].Name);
+            Assert.AreEqual("AN_move_backward", GetAnimatorStepStateName(animSteps[0]));
+
+            Object.DestroyImmediate(forwardClip);
+            Object.DestroyImmediate(backwardClip);
+            Object.DestroyImmediate(char1.gameObject);
+            Object.DestroyImmediate(char2.gameObject);
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void NonMoveOption_StatusAndDefaultExecute_DoesNotEnqueueAnimatorStep()
+        {
+            var char1 = CombatTestHelper.CreateCombatCharacter("P1", Team.Player, 1);
+            var char2 = CombatTestHelper.CreateCombatCharacter("P2", Team.Player, 2);
+
+            var forwardClip = new AnimationClip { name = "AN_move_forward" };
+            var backwardClip = new AnimationClip { name = "AN_move_backward" };
+            SetupMoveClipsAndAnimator(char1, forwardClip, backwardClip);
+            SetupMoveClipsAndAnimator(char2, forwardClip, backwardClip);
+
+            var playerTeam = new List<CombatCharacter> { char1, char2 };
+            var bs = CreateBattleSystem(playerTeam, new List<CombatCharacter>());
+
+            var enqueuedSteps = new List<IAnimationStep>();
+            bs.animationQueue.OnAnimationEnqueued += (step, _) => enqueuedSteps.Add(step);
+
+            // 1. MoveStatusInstance
+            char1.AddStatus(new MoveStatusInstance(bs, 1));
+            // 2. Direct ExecuteMoveAndShift (default playMoveAnimation = false, e.g. summon / GodEye)
+            bs.ExecuteMoveAndShift(char1, 1);
+            // 3. ShuffleStatusInstance
+            char1.AddStatus(new ShuffleStatusInstance(bs, rng));
+
+            Assert.IsTrue(enqueuedSteps.Count >= 2, "Repositioning should enqueue ParallelSteps.");
+            foreach (var step in enqueuedSteps.OfType<ParallelStep>())
+            {
+                var animSteps = GetParallelChildSteps(step).OfType<AnimatorStep>().ToList();
+                Assert.AreEqual(0, animSteps.Count, $"Non-Move-option repositioning '{step.Name}' must not enqueue an AnimatorStep.");
+            }
+
+            Object.DestroyImmediate(forwardClip);
+            Object.DestroyImmediate(backwardClip);
+            Object.DestroyImmediate(char1.gameObject);
+            Object.DestroyImmediate(char2.gameObject);
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void MoveOption_MissingClip_LogsWarningAndSkipsAnimatorStep()
+        {
+            var char1 = CombatTestHelper.CreateCombatCharacter("P1", Team.Player, 1);
+            var char2 = CombatTestHelper.CreateCombatCharacter("P2", Team.Player, 2);
+            SetupMoveClipsAndAnimator(char2, null, null, addAnimator: true);
+
+            var playerTeam = new List<CombatCharacter> { char1, char2 };
+            var bs = CreateBattleSystem(playerTeam, new List<CombatCharacter>());
+
+            IAnimationStep enqueued = null;
+            bs.animationQueue.OnAnimationEnqueued += (step, _) => enqueued = step;
+
+            LogAssert.Expect(LogType.Warning, new Regex("no move forward AnimationClip assigned"));
+            PreparePlayerTurn(bs, char2);
+            bs.SubmitMoveAction(char1);
+
+            Assert.IsInstanceOf<ParallelStep>(enqueued);
+            var animSteps = GetParallelChildSteps((ParallelStep)enqueued).OfType<AnimatorStep>().ToList();
+            Assert.AreEqual(0, animSteps.Count, "No AnimatorStep should be enqueued when clip is missing.");
+
+            Object.DestroyImmediate(char1.gameObject);
+            Object.DestroyImmediate(char2.gameObject);
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void MoveOption_NullAnimator_SkipsAnimatorStep()
+        {
+            var char1 = CombatTestHelper.CreateCombatCharacter("P1", Team.Player, 1);
+            var char2 = CombatTestHelper.CreateCombatCharacter("P2", Team.Player, 2);
+
+            var forwardClip = new AnimationClip { name = "AN_move_forward" };
+            SetupMoveClipsAndAnimator(char2, forwardClip, null, addAnimator: false);
+
+            var playerTeam = new List<CombatCharacter> { char1, char2 };
+            var bs = CreateBattleSystem(playerTeam, new List<CombatCharacter>());
+
+            IAnimationStep enqueued = null;
+            bs.animationQueue.OnAnimationEnqueued += (step, _) => enqueued = step;
+
+            PreparePlayerTurn(bs, char2);
+            bs.SubmitMoveAction(char1);
+
+            Assert.IsInstanceOf<ParallelStep>(enqueued);
+            var animSteps = GetParallelChildSteps((ParallelStep)enqueued).OfType<AnimatorStep>().ToList();
+            Assert.AreEqual(0, animSteps.Count, "No AnimatorStep should be enqueued when animator is null.");
+
+            Object.DestroyImmediate(forwardClip);
+            Object.DestroyImmediate(char1.gameObject);
+            Object.DestroyImmediate(char2.gameObject);
+            Object.DestroyImmediate(bs.gameObject);
         }
     }
 }

@@ -22,7 +22,7 @@ namespace Nevergreen.Combat
             _animationQueue = animationQueue;
         }
 
-        public void ExecuteMoveAndShift(CombatCharacter mover, int targetRank, List<CombatCharacter> team)
+        public void ExecuteMoveAndShift(CombatCharacter mover, int targetRank, List<CombatCharacter> team, bool playMoveAnimation = false)
         {
             if (mover == null || !team.Contains(mover)) return; // Guard against dead/removed characters shifting formation
 
@@ -90,6 +90,26 @@ namespace Nevergreen.Combat
                     moveParallel.AddStep(new DOTweenStep(
                         character == mover ? $"Move_{character.DisplayName}" : $"Shift_{character.DisplayName}",
                         tween, moveDuration));
+
+                    if (playMoveAnimation && character == mover)
+                    {
+                        string moveStateName = movingForward ? mover.MoveForwardStateName : mover.MoveBackwardStateName;
+                        float moveClipDuration = movingForward ? mover.MoveForwardClipDuration : mover.MoveBackwardClipDuration;
+
+                        if (mover.animator != null && !string.IsNullOrEmpty(moveStateName))
+                        {
+                            moveParallel.AddStep(new AnimatorStep(
+                                $"Move_{character.DisplayName}_anim",
+                                mover.animator,
+                                moveStateName,
+                                moveClipDuration));
+                        }
+                        else if (string.IsNullOrEmpty(moveStateName))
+                        {
+                            string directionLabel = movingForward ? "forward" : "backward";
+                            Debug.LogWarning($"[FormationManager] {mover.DisplayName} has no move {directionLabel} AnimationClip assigned. Playing tween only.");
+                        }
+                    }
                 }
 
                 nextRank += charSize;
