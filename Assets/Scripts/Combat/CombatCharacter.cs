@@ -36,6 +36,22 @@ namespace Nevergreen.Combat
             ? characterData.takeDamageClip.length 
             : 0.5f;
 
+        public string MoveForwardStateName => (characterData != null && characterData.moveForwardClip != null)
+            ? characterData.moveForwardClip.name
+            : null;
+
+        public float MoveForwardClipDuration => (characterData != null && characterData.moveForwardClip != null && characterData.moveForwardClip.length > 0f)
+            ? characterData.moveForwardClip.length
+            : 0.5f;
+
+        public string MoveBackwardStateName => (characterData != null && characterData.moveBackwardClip != null)
+            ? characterData.moveBackwardClip.name
+            : null;
+
+        public float MoveBackwardClipDuration => (characterData != null && characterData.moveBackwardClip != null && characterData.moveBackwardClip.length > 0f)
+            ? characterData.moveBackwardClip.length
+            : 0.5f;
+
         [Tooltip("Current level of this character.")]
         [Min(1)]
         public int currentLevel = 1;

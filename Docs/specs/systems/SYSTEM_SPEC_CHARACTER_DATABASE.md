@@ -37,6 +37,8 @@ Define ScriptableObject-backed character data templates for both player units (m
     - `characterPrefab` (`CombatCharacter`): Target visual and component prefab to instantiate.
     - `teamType` (`CharacterTeamType`): Player or Enemy.
     - `takeDamageClip` (`AnimationClip`): Direct reference to the AnimationClip played when this character takes damage/flinches.
+    - `moveForwardClip` (`AnimationClip`): Direct reference to the AnimationClip played when this character moves forward (toward rank 1) using the Move option in combat.
+    - `moveBackwardClip` (`AnimationClip`): Direct reference to the AnimationClip played when this character moves backward (away from rank 1) using the Move option in combat.
     - `actionsPerRound` (`int`): Action count (defaults to 1, clamped to min 1).
     - `statPerLevel` (`List<StatBlockData>`): List of stat assets corresponding to each level.
     - `availableSkills` (`List<SkillData>`): Equipped or active skills.

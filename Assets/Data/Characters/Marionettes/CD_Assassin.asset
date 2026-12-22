@@ -17,6 +17,8 @@ MonoBehaviour:
   characterPrefab: {fileID: 5047933170817855005, guid: 43d3b19135181434aaf11c5a48721260, type: 3}
   teamType: 0
   takeDamageClip: {fileID: 7400000, guid: 06edc948da2ed494f8fad9ad162a7ccc, type: 2}
+  moveForwardClip: {fileID: 7400000, guid: 70a86dd6267ef3e4eb17d5f4bb7f6704, type: 2}
+  moveBackwardClip: {fileID: 7400000, guid: c845815fb2428e746bab67032a77d334, type: 2}
   actionsPerRound: 1
   statPerLevel:
   - {fileID: 11400000, guid: 83c80baddee4ed1468f6c0a2877625e8, type: 2}

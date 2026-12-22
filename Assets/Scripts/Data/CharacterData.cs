@@ -26,6 +26,12 @@ namespace Nevergreen.Data
         [Tooltip("Direct reference to the AnimationClip played when this character takes damage/flinches.")]
         public AnimationClip takeDamageClip;
 
+        [Tooltip("Direct reference to the AnimationClip played when this character moves forward (toward rank 1) using the Move option.")]
+        public AnimationClip moveForwardClip;
+
+        [Tooltip("Direct reference to the AnimationClip played when this character moves backward (away from rank 1) using the Move option.")]
+        public AnimationClip moveBackwardClip;
+
         [Tooltip("Number of actions this character gets per round. Most characters = 1, some bosses = 2.")]
         [Min(1)]
         public int actionsPerRound = 1;

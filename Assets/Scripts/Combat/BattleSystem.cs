@@ -318,13 +318,13 @@ namespace Nevergreen.Combat
         {
             if (!_waitingForPlayerInput) return;
 
-            ExecuteMoveAndShift(CurrentActor, target.rank);
+            ExecuteMoveAndShift(CurrentActor, target.rank, playMoveAnimation: true);
             _waitingForPlayerInput = false;
         }
 
-        public void ExecuteMoveAndShift(CombatCharacter mover, int targetRank)
+        public void ExecuteMoveAndShift(CombatCharacter mover, int targetRank, bool playMoveAnimation = false)
         {
-            _formationManager.ExecuteMoveAndShift(mover, targetRank, mover.IsPlayerTeam ? _playerTeam : _enemyTeam);
+            _formationManager.ExecuteMoveAndShift(mover, targetRank, mover.IsPlayerTeam ? _playerTeam : _enemyTeam, playMoveAnimation);
         }
 
         public float GetXPositionForRank(Team team, int rank)

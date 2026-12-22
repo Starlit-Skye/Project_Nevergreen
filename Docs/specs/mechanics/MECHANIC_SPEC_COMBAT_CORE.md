@@ -173,7 +173,7 @@ is subtracted from the source's application chance when resolving status effects
 - Some enemies can act more than once per round; each action still enters turn order.
 - Ranks are mirrored between teams; rank-target legality must resolve against mirrored mapping.
 - Skill usage is unavailable when current rank is outside allowed use ranks.
-- Front/back checks always use team-facing orientation (player-facing-right, enemy-facing-left).
+- Front/back checks always use team-facing orientation (player-facing-right, enemy-facing-left). For Move-option animations, moving forward means moving toward rank 1 and moving backward means moving away from rank 1; only the player Move option plays this animation (other repositioning such as death compaction, summoning, or Move/Shuffle status effects stays tween-only).
 - On equal Speed between enemy and player entries, enemy entry resolves first.
 - On equal Speed among characters on the same team, the front-most rank resolves first.
 - **Standalone Hit Resolution for Status-Only Skills**: Skills that do not deal damage or heal (and thus lack a Damage or Heal effect strategy) still perform standard accuracy/dodge calculation via `SkillContext.EnsureHitResolved` prior to executing any of their status effects. Standard accuracy/dodge calculations apply for hostile targets, while healing or allied/self skills automatically hit.
