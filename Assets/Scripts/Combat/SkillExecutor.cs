@@ -112,69 +112,85 @@ namespace Nevergreen.Combat
                 _animationQueue.BeginBatch($"{user.DisplayName}:{skill.displayName}_UI_Batch");
             }
 
-            OnBeforeDamageCalculation?.Invoke(ctx);
-
-            for (int hit = 0; hit < ctx.totalHits; hit++)
+            bool capturingFormation = _battleSystem != null && _animationQueue != null;
+            if (capturingFormation)
             {
-                ctx.currentHitIndex = hit;
-
-                foreach (var target in targets)
-                {
-                    if (!target.IsAlive && !target.IsPile && !target.IsDowned) continue;
-                    if (target.IsDowned) continue; // Absorbs AOE slot but takes no effects
-
-                    // 1. Resolve Target
-                    CombatCharacter finalTarget = CombatCalculator.GetEffectiveTarget(target, ctx);
-                    ctx.primaryTarget = finalTarget;
-
-                    // Reset accumulated value for this target/hit iteration
-                    ctx.calculatedValue = 0;
-
-                    // Roll crit once per target (only for damage skills)
-                    if (skill.modifier.IsDamage)
-                    {
-                        CombatStats userStats = ctx.user.GetEffectiveStats();
-                        float critChance = userStats.critChance + skill.modifier.criticalMod;
-                        ctx.isCritical = (float)ctx.rng.NextDouble() * 100f < critChance;
-                    }
-
-                    // The pure strategy approach: Execute modular effects
-                    foreach (var effect in skill.effects)
-                    {
-                        if (effect != null)
-                        {
-                            effect.Execute(ctx, finalTarget);
-                        }
-                    }
-
-                    // Check if taking damage killed the target or if we need to do UI syncing post-hit
-                    bool isStatusSkill = !skill.modifier.IsDamage && !skill.modifier.IsHeal;
-                    bool isSameTeamStatus = isStatusSkill && (user.team == finalTarget.team);
-
-                    if (ctx.didHit && !skill.modifier.IsHeal && !isSameTeamStatus && skillAnimParallel != null)
-                    {
-                        // The Guardian always flinches and takes the effects
-                        if (finalTarget.animator != null)
-                        {
-                            skillAnimParallel.AddStep(new AnimatorStep($"hit_{finalTarget.DisplayName}", finalTarget.animator, finalTarget.TakeDamageStateName, finalTarget.TakeDamageClipDuration));
-                        }
-
-                        // The Protected ally also flinches if they were the original target
-                        if (finalTarget != target && target.animator != null)
-                        {
-                            skillAnimParallel.AddStep(new AnimatorStep($"guard_flinch_{target.DisplayName}", target.animator, target.TakeDamageStateName, target.TakeDamageClipDuration));
-                        }
-                    }
-
-                    // Note: Event emission here could be tied to context data at the end of the effect resolution.
-                    // For the sake of the combat ui prototype reacting, we synthesize the event.
-                    OnActionResolved?.Invoke(user, skill, ctx);
-                }
+                _battleSystem.BeginFormationVisualCapture();
             }
 
-            if (_animationQueue != null)
+            try
             {
-                _animationQueue.EndBatch();
+                OnBeforeDamageCalculation?.Invoke(ctx);
+
+                for (int hit = 0; hit < ctx.totalHits; hit++)
+                {
+                    ctx.currentHitIndex = hit;
+
+                    foreach (var target in targets)
+                    {
+                        if (!target.IsAlive && !target.IsPile && !target.IsDowned) continue;
+                        if (target.IsDowned) continue; // Absorbs AOE slot but takes no effects
+
+                        // 1. Resolve Target
+                        CombatCharacter finalTarget = CombatCalculator.GetEffectiveTarget(target, ctx);
+                        ctx.primaryTarget = finalTarget;
+
+                        // Reset accumulated value for this target/hit iteration
+                        ctx.calculatedValue = 0;
+
+                        // Roll crit once per target (only for damage skills)
+                        if (skill.modifier.IsDamage)
+                        {
+                            CombatStats userStats = ctx.user.GetEffectiveStats();
+                            float critChance = userStats.critChance + skill.modifier.criticalMod;
+                            ctx.isCritical = (float)ctx.rng.NextDouble() * 100f < critChance;
+                        }
+
+                        // The pure strategy approach: Execute modular effects
+                        foreach (var effect in skill.effects)
+                        {
+                            if (effect != null)
+                            {
+                                effect.Execute(ctx, finalTarget);
+                            }
+                        }
+
+                        // Check if taking damage killed the target or if we need to do UI syncing post-hit
+                        bool isStatusSkill = !skill.modifier.IsDamage && !skill.modifier.IsHeal;
+                        bool isSameTeamStatus = isStatusSkill && (user.team == finalTarget.team);
+
+                        if (ctx.didHit && !skill.modifier.IsHeal && !isSameTeamStatus && skillAnimParallel != null)
+                        {
+                            // The Guardian always flinches and takes the effects
+                            if (finalTarget.animator != null)
+                            {
+                                skillAnimParallel.AddStep(new AnimatorStep($"hit_{finalTarget.DisplayName}", finalTarget.animator, finalTarget.TakeDamageStateName, finalTarget.TakeDamageClipDuration));
+                            }
+
+                            // The Protected ally also flinches if they were the original target
+                            if (finalTarget != target && target.animator != null)
+                            {
+                                skillAnimParallel.AddStep(new AnimatorStep($"guard_flinch_{target.DisplayName}", target.animator, target.TakeDamageStateName, target.TakeDamageClipDuration));
+                            }
+                        }
+
+                        // Note: Event emission here could be tied to context data at the end of the effect resolution.
+                        // For the sake of the combat ui prototype reacting, we synthesize the event.
+                        OnActionResolved?.Invoke(user, skill, ctx);
+                    }
+                }
+            }
+            finally
+            {
+                if (capturingFormation)
+                {
+                    _battleSystem.EndFormationVisualCapture();
+                }
+
+                if (_animationQueue != null)
+                {
+                    _animationQueue.EndBatch();
+                }
             }
 
             // --- Riposte Trigger Check ---

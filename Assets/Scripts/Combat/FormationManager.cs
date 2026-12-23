@@ -16,10 +16,68 @@ namespace Nevergreen.Combat
         public float enemySpacingX = 2f;
 
         private AnimationQueueProcessor _animationQueue;
+        private int _visualCaptureDepth;
+        private readonly Dictionary<CombatCharacter, float> _capturedStartX = new Dictionary<CombatCharacter, float>();
+        private readonly HashSet<CombatCharacter> _capturedMovers = new HashSet<CombatCharacter>();
+
+        public bool IsCapturingVisuals => _visualCaptureDepth > 0;
 
         public void Initialize(AnimationQueueProcessor animationQueue)
         {
             _animationQueue = animationQueue;
+        }
+
+        public void BeginVisualCapture()
+        {
+            _visualCaptureDepth++;
+        }
+
+        public void EndVisualCapture()
+        {
+            if (_visualCaptureDepth <= 0) return;
+
+            _visualCaptureDepth--;
+            if (_visualCaptureDepth > 0) return;
+
+            FlushCapturedVisuals();
+        }
+
+        private void FlushCapturedVisuals()
+        {
+            if (_capturedStartX.Count == 0 || _animationQueue == null)
+            {
+                _capturedStartX.Clear();
+                _capturedMovers.Clear();
+                return;
+            }
+
+            ParallelStep moveParallel = new ParallelStep("Formation MoveAndShift");
+            float moveDuration = 0.5f;
+
+            foreach (var kvp in _capturedStartX)
+            {
+                CombatCharacter character = kvp.Key;
+                float startX = kvp.Value;
+
+                if (character == null) continue;
+
+                float finalX = GetXPositionForCharacter(character);
+                if (Mathf.Approximately(startX, finalX)) continue;
+
+                var tween = ShortcutExtensions.DOMoveX(character.transform, finalX, moveDuration);
+                string stepName = _capturedMovers.Contains(character)
+                    ? $"Move_{character.DisplayName}"
+                    : $"Shift_{character.DisplayName}";
+                moveParallel.AddStep(new DOTweenStep(stepName, tween, moveDuration));
+            }
+
+            _capturedStartX.Clear();
+            _capturedMovers.Clear();
+
+            if (moveParallel.HasSteps)
+            {
+                _animationQueue.Enqueue(moveParallel);
+            }
         }
 
         public void ExecuteMoveAndShift(CombatCharacter mover, int targetRank, List<CombatCharacter> team, bool playMoveAnimation = false)
@@ -73,7 +131,8 @@ namespace Nevergreen.Combat
             ordered.Insert(insertIndex, mover);
 
             // 3. Reassign anchor ranks via compaction
-            ParallelStep moveParallel = new ParallelStep($"{mover.DisplayName} MoveAndShift");
+            bool capturing = IsCapturingVisuals;
+            ParallelStep moveParallel = capturing ? null : new ParallelStep($"{mover.DisplayName} MoveAndShift");
             float moveDuration = 0.5f;
 
             int nextRank = 1;
@@ -81,33 +140,48 @@ namespace Nevergreen.Combat
             {
                 int charSize = (character.characterData != null) ? character.characterData.size : 1;
                 int oldRank = character.rank;
+                float oldX = capturing ? GetXPositionForCharacter(character) : 0f;
                 character.rank = nextRank;
 
                 if (oldRank != nextRank)
                 {
-                    float targetX = GetXPositionForCharacter(character);
-                    var tween = ShortcutExtensions.DOMoveX(character.transform, targetX, moveDuration);
-                    moveParallel.AddStep(new DOTweenStep(
-                        character == mover ? $"Move_{character.DisplayName}" : $"Shift_{character.DisplayName}",
-                        tween, moveDuration));
-
-                    if (playMoveAnimation && character == mover)
+                    if (capturing)
                     {
-                        string moveStateName = movingForward ? mover.MoveForwardStateName : mover.MoveBackwardStateName;
-                        float moveClipDuration = movingForward ? mover.MoveForwardClipDuration : mover.MoveBackwardClipDuration;
-
-                        if (mover.animator != null && !string.IsNullOrEmpty(moveStateName))
+                        if (!_capturedStartX.ContainsKey(character))
                         {
-                            moveParallel.AddStep(new AnimatorStep(
-                                $"Move_{character.DisplayName}_anim",
-                                mover.animator,
-                                moveStateName,
-                                moveClipDuration));
+                            _capturedStartX[character] = oldX;
                         }
-                        else if (string.IsNullOrEmpty(moveStateName))
+                        if (character == mover)
                         {
-                            string directionLabel = movingForward ? "forward" : "backward";
-                            Debug.LogWarning($"[FormationManager] {mover.DisplayName} has no move {directionLabel} AnimationClip assigned. Playing tween only.");
+                            _capturedMovers.Add(character);
+                        }
+                    }
+                    else
+                    {
+                        float targetX = GetXPositionForCharacter(character);
+                        var tween = ShortcutExtensions.DOMoveX(character.transform, targetX, moveDuration);
+                        moveParallel.AddStep(new DOTweenStep(
+                            character == mover ? $"Move_{character.DisplayName}" : $"Shift_{character.DisplayName}",
+                            tween, moveDuration));
+
+                        if (playMoveAnimation && character == mover)
+                        {
+                            string moveStateName = movingForward ? mover.MoveForwardStateName : mover.MoveBackwardStateName;
+                            float moveClipDuration = movingForward ? mover.MoveForwardClipDuration : mover.MoveBackwardClipDuration;
+
+                            if (mover.animator != null && !string.IsNullOrEmpty(moveStateName))
+                            {
+                                moveParallel.AddStep(new AnimatorStep(
+                                    $"Move_{character.DisplayName}_anim",
+                                    mover.animator,
+                                    moveStateName,
+                                    moveClipDuration));
+                            }
+                            else if (string.IsNullOrEmpty(moveStateName))
+                            {
+                                string directionLabel = movingForward ? "forward" : "backward";
+                                Debug.LogWarning($"[FormationManager] {mover.DisplayName} has no move {directionLabel} AnimationClip assigned. Playing tween only.");
+                            }
                         }
                     }
                 }
@@ -115,7 +189,7 @@ namespace Nevergreen.Combat
                 nextRank += charSize;
             }
 
-            if (_animationQueue != null)
+            if (!capturing && _animationQueue != null)
             {
                 _animationQueue.Enqueue(moveParallel);
             }
@@ -129,30 +203,41 @@ namespace Nevergreen.Combat
             // Sort by current rank to preserve relative ordering
             var sorted = team.OrderBy(c => c.rank).ToList();
 
-            ParallelStep shiftParallel = new ParallelStep("Formation Compact");
+            bool capturing = IsCapturingVisuals;
+            ParallelStep shiftParallel = capturing ? null : new ParallelStep("Formation Compact");
             float shiftDuration = 0.4f;
             bool anyShifted = false;
 
             int nextRank = 1;
             foreach (var character in sorted)
             {
-                int oldRank = character.rank;
                 int charSize = (character.characterData != null) ? character.characterData.size : 1;
 
                 if (character.rank != nextRank)
                 {
+                    float oldX = capturing ? GetXPositionForCharacter(character) : 0f;
                     character.rank = nextRank;
-                    float targetX = GetXPositionForCharacter(character);
 
-                    var tween = ShortcutExtensions.DOMoveX(character.transform, targetX, shiftDuration);
-                    shiftParallel.AddStep(new DOTweenStep($"Shift_{character.DisplayName}", tween, shiftDuration));
-                    anyShifted = true;
+                    if (capturing)
+                    {
+                        if (!_capturedStartX.ContainsKey(character))
+                        {
+                            _capturedStartX[character] = oldX;
+                        }
+                    }
+                    else
+                    {
+                        float targetX = GetXPositionForCharacter(character);
+                        var tween = ShortcutExtensions.DOMoveX(character.transform, targetX, shiftDuration);
+                        shiftParallel.AddStep(new DOTweenStep($"Shift_{character.DisplayName}", tween, shiftDuration));
+                        anyShifted = true;
+                    }
                 }
 
                 nextRank += charSize;
             }
 
-            if (anyShifted && _animationQueue != null)
+            if (!capturing && anyShifted && _animationQueue != null)
             {
                 _animationQueue.Enqueue(shiftParallel);
             }
