@@ -327,6 +327,16 @@ namespace Nevergreen.Combat
             _formationManager.ExecuteMoveAndShift(mover, targetRank, mover.IsPlayerTeam ? _playerTeam : _enemyTeam, playMoveAnimation);
         }
 
+        public void BeginFormationVisualCapture()
+        {
+            _formationManager.BeginVisualCapture();
+        }
+
+        public void EndFormationVisualCapture()
+        {
+            _formationManager.EndVisualCapture();
+        }
+
         public float GetXPositionForRank(Team team, int rank)
         {
             return _formationManager.GetXPositionForRank(team, rank);

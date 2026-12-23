@@ -2,7 +2,7 @@
 
 Owner: Combat Engineering Team
 Status: active
-Last verified: 2026-05-04
+Last verified: 2026-12-23
 Verified commit: HEAD
 Target build: Unity 2022.3 + Windows
 
@@ -18,7 +18,7 @@ targets forward or push dangerous front-line threats to less effective positions
   AI pathfinding.
 
 ## Source of Truth
-- Code: `Assets/Scripts/Data/SkillData.cs` (`StatusType.Move`), `Assets/Scripts/Combat/CombatCharacter.cs` (`rank`), `Assets/Scripts/Combat/BattleSystem.cs` (`ExecuteMoveAndShift`), `Assets/Scripts/Combat/Effects/MoveStatusInstance.cs`, `Assets/Scripts/Combat/Effects/StatusEffect.cs`
+- Code: `Assets/Scripts/Data/SkillData.cs` (`StatusType.Move`), `Assets/Scripts/Combat/CombatCharacter.cs` (`rank`), `Assets/Scripts/Combat/BattleSystem.cs` (`ExecuteMoveAndShift`, `BeginFormationVisualCapture`, `EndFormationVisualCapture`), `Assets/Scripts/Combat/FormationManager.cs` (`ExecuteMoveAndShift`, `BeginVisualCapture`, `EndVisualCapture`), `Assets/Scripts/Combat/SkillExecutor.cs` (`Execute`), `Assets/Scripts/Combat/Effects/MoveStatusInstance.cs`, `Assets/Scripts/Combat/Effects/ShuffleStatusInstance.cs`, `Assets/Scripts/Combat/Effects/StatusEffect.cs`
 - Design: [Google Doc](https://docs.google.com/document/d/1DN-fIr9PG38hDRrMWJ5NrbWfTY-V7gf5Dz2cwSw3qUo/edit?usp=sharing)
 - Pile Mechanic: `Docs/specs/mechanics/MECHANIC_SPEC_PILE.md`
 - Data: `StatTarget.MoveResist` and `StatusType.Move` enums in `Assets/Scripts/Data/SkillData.cs`.
@@ -38,12 +38,16 @@ Transitions:
 
 ## Timing Model
 - Update domain: combat tick (per action).
-- Tick rate: Instantaneous.
+- Tick rate: Instantaneous (logical).
 - Duration: 0 (configured in `MoveStatusInstance`).
 - Lifecycle:
-  - Triggered in `MoveStatusInstance.OnAdded`.
-  - Immediately calls `BattleSystem.ExecuteMoveAndShift`.
+  - Triggered in `MoveStatusInstance.OnAdded` (and `ShuffleStatusInstance.OnAdded` for Shuffle).
+  - Immediately calls `BattleSystem.ExecuteMoveAndShift`, updating `character.rank` immediately.
   - Immediately calls `host.RemoveStatus(this)` to ensure it never persists in the character's status list.
+- Visual timing:
+  - During `SkillExecutor.Execute`, formation visuals are captured (`BeginFormationVisualCapture` / `EndFormationVisualCapture`) across the entire effect loop and flushed once into the skill's `_UI_Batch`, playing after `skillAnimParallel` completes.
+  - Each affected character receives at most one `DOTweenStep` (`DOMoveX`, `0.5s`) targeting their final rank X; characters that end up back at their starting X emit no tween.
+  - Outside a skill execution (e.g., manual Move action, summon, God Eye), `ExecuteMoveAndShift` enqueues its `ParallelStep` immediately.
 
 ## Determinism
 - Deterministic across clients: Yes (rank indices are discrete integers 1-4).
@@ -85,6 +89,10 @@ If ClampedTargetRank > CurrentRank:
   occupy rank space, but they have high Move Resistance (300%).
 - **Position Anchoring**: `BattleSystem` captures the X-coordinates of all characters (alive and
   dead) before shifting to ensure smooth transitions between valid rank positions.
+- **Multi-Target & Multi-Hit Coalescing**: When a single skill execution applies `Move` or `Shuffle`
+  multiple times (AoE or multi-hit), logical rank updates still resolve sequentially per hit/target,
+  but visual tweens are deferred and coalesced so each character gets at most one `DOMoveX` tween to
+  their final rank X (and none if they return to their starting rank).
 
 ## Failure Modes
 - **Invalid BattleSystem**: If `BattleSystem.Instance` is null during application (e.g., in some
@@ -96,12 +104,17 @@ If ClampedTargetRank > CurrentRank:
 
 ## Acceptance Tests
 - Automated: `Assets/Editor/Tests/MoveTests.cs`
-  - `Move_RankDisplacement_PullForward`: Verify pull logic.
-  - `Move_RankDisplacement_PushBackward`: Verify push logic.
-  - `Move_Resistance_HighResistBlocksMove`: Verify 300% resist behavior.
+  - `ShiftRank_MoveStatusInstance_DisplacesOtherCharacters`: Verify push/displacement logic.
+  - `NegativeAmplitude_MovesForward_DisplacesCorrectly`: Verify pull logic.
+  - `ResistanceCheck_SubtractsMoveResist_AndFailsIfBelowChance`: Verify 300% resist behavior.
   - `InstantExpiration_MoveStatusExpiresImmediately`: Verify status removal.
-  - `Clamping_DoesNotExceedMaxRanks`: Verify clamping to team size.
+  - `Clamping_DoesNotExceedMaxRanks` / `Clamping_DoesNotExceedMinRanks`: Verify clamping to valid ranks.
   - `BugReproduction_SmallTeam_LargeAmplitude`: Verify correct shifting in small teams.
+  - `Capture_AoEMove_EmitsSingleTweenPerMovedCharacter`: Verify AoE Move emits one tween per displaced character to final rank X.
+  - `Capture_MultiHitSameCharacter_EmitsSingleTweenToFinalRank`: Verify repeated moves on one character emit one tween to final rank X.
+  - `Capture_MovedAwayAndBack_EmitsNoTween`: Verify round-trip displacement emits no tween.
+  - `Capture_AoEShuffle_EmitsAtMostOneTweenPerCharacterToFinalRank`: Verify AoE Shuffle coalesces tweens to final rank X.
+  - `Capture_ExceptionDuringSkill_RestoresNonCapturingState`: Verify capture/batch state resets on exception.
 
 ## Validation
 - [x] Facts match current code/content
