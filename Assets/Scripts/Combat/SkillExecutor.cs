@@ -7,7 +7,8 @@ using Nevergreen.Data;
 namespace Nevergreen.Combat
 {
     /// <summary>
-    /// Executes combat skills, orchestrates hit/damage calculations, and queues animations.
+    /// Executes combat skills, orchestrates hit/damage/status calculations and Riposte counters,
+    /// records immutable SkillExecutionReports via CombatEventRecorder, and hands them off to ICombatPresenter.
     /// </summary>
     public class SkillExecutor
     {
@@ -15,15 +16,38 @@ namespace Nevergreen.Combat
         public event Action<SkillContext, CombatCharacter> OnBeforeDamageCalculationPerTarget;
         public event Action<CombatCharacter, SkillData, SkillContext> OnActionResolved;
 
-        private AnimationQueueProcessor _animationQueue;
+        private AnimationQueueProcessor _bannerQueue;
         private EnemySkillBanner _enemySkillBanner;
         private BattleSystem _battleSystem;
+        private CombatEventRecorder _recorder;
+        private ICombatPresenter _presenter;
 
-        public void Initialize(AnimationQueueProcessor animationQueue, EnemySkillBanner enemySkillBanner, BattleSystem battleSystem)
+        public void Initialize(
+            AnimationQueueProcessor animationQueue,
+            EnemySkillBanner enemySkillBanner,
+            BattleSystem battleSystem,
+            CombatEventRecorder recorder = null,
+            ICombatPresenter presenter = null)
         {
-            _animationQueue = animationQueue;
+            _bannerQueue = animationQueue;
             _enemySkillBanner = enemySkillBanner;
             _battleSystem = battleSystem;
+            _recorder = recorder;
+
+            if (presenter != null)
+            {
+                _presenter = presenter;
+            }
+            else if (animationQueue != null)
+            {
+                var defaultDirector = new CombatPresentationDirector();
+                defaultDirector.Initialize(animationQueue, finalizeDefeat: null);
+                _presenter = defaultDirector;
+            }
+            else
+            {
+                _presenter = null;
+            }
         }
 
         public void TriggerBeforeDamageCalculationPerTarget(SkillContext ctx, CombatCharacter target)
@@ -33,11 +57,11 @@ namespace Nevergreen.Combat
 
         public void QueueEnemySkill(CombatCharacter user, SkillData skill, List<CombatCharacter> targets, System.Random rng)
         {
-            if (_enemySkillBanner != null && _animationQueue != null && user.team == Team.Enemy)
+            if (_enemySkillBanner != null && _bannerQueue != null && user.team == Team.Enemy)
             {
-                _animationQueue.Enqueue(new ActionStep($"{user.DisplayName} Skill Banner Show", () => _enemySkillBanner.Show(skill.displayName)));
-                _animationQueue.Enqueue(new WaitTimerStep($"{user.DisplayName} Skill Banner Wait", _enemySkillBanner.AppearDuration));
-                _animationQueue.Enqueue(new ActionStep($"{user.DisplayName} Execute {skill.displayName}", () => Execute(user, skill, targets, rng)));
+                _bannerQueue.Enqueue(new ActionStep($"{user.DisplayName} Skill Banner Show", () => _enemySkillBanner.Show(skill.displayName)));
+                _bannerQueue.Enqueue(new WaitTimerStep($"{user.DisplayName} Skill Banner Wait", _enemySkillBanner.AppearDuration));
+                _bannerQueue.Enqueue(new ActionStep($"{user.DisplayName} Execute {skill.displayName}", () => Execute(user, skill, targets, rng)));
             }
             else
             {
@@ -47,6 +71,69 @@ namespace Nevergreen.Combat
 
         public void Execute(CombatCharacter user, SkillData skill, List<CombatCharacter> targets, System.Random rng)
         {
+            bool capturingFormation = _battleSystem != null;
+            bool formationFlushed = false;
+
+            if (capturingFormation)
+            {
+                _battleSystem.BeginFormationVisualCapture();
+            }
+
+            SkillExecutionReport rootReport = null;
+            try
+            {
+                rootReport = ExecuteSimulation(user, skill, targets, rng, isCounter: false);
+            }
+            catch
+            {
+                if (capturingFormation && !formationFlushed)
+                {
+                    formationFlushed = true;
+                    _battleSystem.EndFormationVisualCapture();
+                }
+                throw;
+            }
+
+            Action onUiBatchOpen = capturingFormation
+                ? () =>
+                {
+                    if (!formationFlushed)
+                    {
+                        formationFlushed = true;
+                        _battleSystem.EndFormationVisualCapture();
+                    }
+                }
+                : null;
+
+            if (_presenter != null)
+            {
+                _presenter.Present(rootReport, onUiBatchOpen);
+            }
+
+            if (capturingFormation && !formationFlushed)
+            {
+                formationFlushed = true;
+                _battleSystem.EndFormationVisualCapture();
+            }
+        }
+
+        private SkillExecutionReport ExecuteSimulation(
+            CombatCharacter user,
+            SkillData skill,
+            List<CombatCharacter> targets,
+            System.Random rng,
+            bool isCounter)
+        {
+            // Ensure participants are subscribed even in isolated EditMode tests that bypass StartBattle
+            _recorder?.SubscribeCharacter(user);
+            if (targets != null)
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    _recorder?.SubscribeCharacter(targets[i]);
+                }
+            }
+
             user.RecordSkillUse(skill);
 
             var ctx = new SkillContext(user, skill, targets, _battleSystem, rng);
@@ -63,60 +150,11 @@ namespace Nevergreen.Combat
             Debug.Log($"[SkillExecutor] {user.DisplayName} uses {skill.displayName}" +
                       $" on {string.Join(", ", targets.Select(t => t.DisplayName))}");
 
-            // Create parallel container for simultaneous skill animations
-            ParallelStep skillAnimParallel = null;
-            if (_animationQueue != null)
-            {
-                skillAnimParallel = new ParallelStep($"{user.DisplayName}:{skill.displayName}");
+            var report = _recorder != null
+                ? _recorder.BeginSkillScope(user, skill, isCounter)
+                : new SkillExecutionReport(user, new SkillSnapshot(skill, isCounter), isSkillExecution: true, scopeLabel: $"{user.DisplayName}:{skill.displayName}");
 
-                if (skill.sfx != null)
-                {
-                    skillAnimParallel.AddStep(new PlaySoundStep(skill.sfx));
-                }
-
-                if (user.animator != null)
-                {
-                    string stateName;
-                    float duration = 1.0f;
-
-                    if (skill.animationClip != null)
-                    {
-                        stateName = skill.animationClip.name;
-                        if (skill.animationClip.length > 0f)
-                        {
-                            duration = skill.animationClip.length;
-                        }
-                    }
-                    else
-                    {
-                        Debug.LogError($"[SkillExecutor] Skill '{skill.displayName}' ({skill.skillId}) has no AnimationClip assigned on {user.DisplayName}! Falling back to generic animation.");
-                        stateName = (skill.targetScope == TargetScope.Self || skill.targetScope == TargetScope.Allies)
-                            ? "Cast"
-                            : "Attack";
-                    }
-
-                    skillAnimParallel.AddStep(new AnimatorStep($"{user.DisplayName}:{skill.displayName}_act", user.animator, stateName, duration));
-                }
-                else
-                {
-                    // Fallback
-                    skillAnimParallel.AddStep(new WaitTimerStep($"{user.DisplayName}:{skill.displayName}_wait", 1.0f));
-                }
-
-                // Enqueue parallel group now (it will gather steps before starting next frame)
-                _animationQueue.Enqueue(skillAnimParallel);
-            }
-
-            if (_animationQueue != null)
-            {
-                _animationQueue.BeginBatch($"{user.DisplayName}:{skill.displayName}_UI_Batch");
-            }
-
-            bool capturingFormation = _battleSystem != null && _animationQueue != null;
-            if (capturingFormation)
-            {
-                _battleSystem.BeginFormationVisualCapture();
-            }
+            var uniqueAttacked = new HashSet<CombatCharacter>();
 
             try
             {
@@ -131,9 +169,15 @@ namespace Nevergreen.Combat
                         if (!target.IsAlive && !target.IsPile && !target.IsDowned) continue;
                         if (target.IsDowned) continue; // Absorbs AOE slot but takes no effects
 
-                        // 1. Resolve Target
+                        // 1. Resolve Target (single pass — also recorded for Riposte evaluation)
                         CombatCharacter finalTarget = CombatCalculator.GetEffectiveTarget(target, ctx);
+                        _recorder?.SubscribeCharacter(finalTarget);
                         ctx.primaryTarget = finalTarget;
+
+                        if (finalTarget != null)
+                        {
+                            uniqueAttacked.Add(finalTarget);
+                        }
 
                         // Reset accumulated value for this target/hit iteration
                         ctx.calculatedValue = 0;
@@ -146,7 +190,7 @@ namespace Nevergreen.Combat
                             ctx.isCritical = (float)ctx.rng.NextDouble() * 100f < critChance;
                         }
 
-                        // The pure strategy approach: Execute modular effects
+                        // Execute modular skill effects
                         foreach (var effect in skill.effects)
                         {
                             if (effect != null)
@@ -155,77 +199,69 @@ namespace Nevergreen.Combat
                             }
                         }
 
-                        // Check if taking damage killed the target or if we need to do UI syncing post-hit
                         bool isStatusSkill = !skill.modifier.IsDamage && !skill.modifier.IsHeal;
-                        bool isSameTeamStatus = isStatusSkill && (user.team == finalTarget.team);
-
-                        if (ctx.didHit && !skill.modifier.IsHeal && !isSameTeamStatus && skillAnimParallel != null)
+                        if (_recorder != null)
                         {
-                            // The Guardian always flinches and takes the effects
-                            if (finalTarget.animator != null)
-                            {
-                                skillAnimParallel.AddStep(new AnimatorStep($"hit_{finalTarget.DisplayName}", finalTarget.animator, finalTarget.TakeDamageStateName, finalTarget.TakeDamageClipDuration));
-                            }
-
-                            // The Protected ally also flinches if they were the original target
-                            if (finalTarget != target && target.animator != null)
-                            {
-                                skillAnimParallel.AddStep(new AnimatorStep($"guard_flinch_{target.DisplayName}", target.animator, target.TakeDamageStateName, target.TakeDamageClipDuration));
-                            }
+                            _recorder.RecordHitResolved(
+                                user,
+                                target,
+                                finalTarget,
+                                ctx.didHit,
+                                ctx.isCritical,
+                                ctx.calculatedValue,
+                                skill.modifier.IsHeal,
+                                isStatusSkill);
+                        }
+                        else
+                        {
+                            report.AddEvent(new HitResolvedEvent(
+                                user,
+                                target,
+                                finalTarget,
+                                ctx.didHit,
+                                ctx.isCritical,
+                                ctx.calculatedValue,
+                                skill.modifier.IsHeal,
+                                isStatusSkill));
                         }
 
-                        // Note: Event emission here could be tied to context data at the end of the effect resolution.
-                        // For the sake of the combat ui prototype reacting, we synthesize the event.
+                        // Notify gameplay listeners (traits, statuses, boss controllers)
                         OnActionResolved?.Invoke(user, skill, ctx);
+                    }
+                }
+
+                // Evaluate Riposte triggers once after all hits complete (respects multi-hit stun/kill)
+                if (!isCounter && skill.targetScope == TargetScope.Enemies && user.IsAlive)
+                {
+                    foreach (var riposter in uniqueAttacked)
+                    {
+                        if (!riposter.IsAlive || riposter.isStunned) continue;
+
+                        var riposteStatus = riposter.statusEffects.FirstOrDefault(s => s.type == StatusType.Riposte && !s.IsExpired);
+                        if (riposteStatus != null)
+                        {
+                            ExecuteRiposteCounter(riposter, user, riposteStatus.amplitude, rng, report);
+                        }
                     }
                 }
             }
             finally
             {
-                if (capturingFormation)
+                if (_recorder != null)
                 {
-                    _battleSystem.EndFormationVisualCapture();
-                }
-
-                if (_animationQueue != null)
-                {
-                    _animationQueue.EndBatch();
+                    _recorder.EndScope();
                 }
             }
 
-            // --- Riposte Trigger Check ---
-            // Only trigger if this is a hostile skill and NOT already a Riposte counter-attack
-            if (skill.skillId != "riposte_counter" && skill.targetScope == TargetScope.Enemies)
-            {
-                var uniqueAttacked = new HashSet<CombatCharacter>();
-                for (int hit = 0; hit < ctx.totalHits; hit++)
-                {
-                    foreach (var target in targets)
-                    {
-                        if (!target.IsAlive && !target.IsPile) continue;
-                        CombatCharacter finalTarget = CombatCalculator.GetEffectiveTarget(target, ctx);
-                        if (finalTarget != null && finalTarget.IsAlive)
-                        {
-                            uniqueAttacked.Add(finalTarget);
-                        }
-                    }
-                }
-
-                if (user.IsAlive)
-                {
-                    foreach (var riposter in uniqueAttacked)
-                    {
-                        var riposteStatus = riposter.statusEffects.FirstOrDefault(s => s.type == StatusType.Riposte && !s.IsExpired);
-                        if (riposteStatus != null && !riposter.isStunned)
-                        {
-                            ExecuteRiposteCounter(riposter, user, riposteStatus.amplitude, rng);
-                        }
-                    }
-                }
-            }
+            return report;
         }
 
-        private void ExecuteRiposteCounter(CombatCharacter riposter, CombatCharacter target, int amplitude, System.Random rng)
+        private void ExecuteRiposteCounter(
+            CombatCharacter riposter,
+            CombatCharacter target,
+            int amplitude,
+            System.Random rng,
+            SkillExecutionReport parentReport)
         {
             var riposteSkill = ScriptableObject.CreateInstance<SkillData>();
             riposteSkill.skillId = "riposte_counter";
@@ -237,9 +273,33 @@ namespace Nevergreen.Combat
             riposteSkill.targetScope = TargetScope.Enemies;
             riposteSkill.effects.Add(new DamageEffect());
 
+            if (riposter.characterData != null)
+            {
+                riposteSkill.animationClip = riposter.characterData.riposteClip;
+                riposteSkill.sfx = riposter.characterData.riposteSFX;
+            }
+
             Debug.Log($"[SkillExecutor] {riposter.DisplayName} counter-attacks {target.DisplayName} with {amplitude}% amplitude!");
 
-            Execute(riposter, riposteSkill, new List<CombatCharacter> { target }, rng);
+            try
+            {
+                var counterReport = ExecuteSimulation(riposter, riposteSkill, new List<CombatCharacter> { target }, rng, isCounter: true);
+                if (_recorder == null)
+                {
+                    parentReport.AddCounter(counterReport);
+                }
+            }
+            finally
+            {
+                if (Application.isPlaying)
+                {
+                    UnityEngine.Object.Destroy(riposteSkill);
+                }
+                else
+                {
+                    UnityEngine.Object.DestroyImmediate(riposteSkill);
+                }
+            }
         }
     }
 }

@@ -12,6 +12,8 @@ namespace Nevergreen.Tests
         private GameObject _queueObj;
         private AnimationQueueProcessor _queue;
         private CharacterLifecycleManager _lifecycle;
+        private CombatEventRecorder _recorder;
+        private CombatPresentationDirector _director;
         private readonly List<Object> _createdObjects = new List<Object>();
 
         [SetUp]
@@ -23,11 +25,17 @@ namespace Nevergreen.Tests
 
             _lifecycle = new CharacterLifecycleManager();
             _lifecycle.Initialize(null, _queue, null);
+
+            _recorder = new CombatEventRecorder();
+            _director = new CombatPresentationDirector();
+            _director.Initialize(_queue, _lifecycle.FinalizeDefeat, _recorder.SyncCharacterHP, deferDeathFinalization: true);
+            _recorder.OnUnscopedReport += report => _director.Present(report);
         }
 
         [TearDown]
         public void TearDown()
         {
+            _recorder.UnsubscribeAll();
             for (int i = _createdObjects.Count - 1; i >= 0; i--)
             {
                 var obj = _createdObjects[i];
@@ -54,21 +62,13 @@ namespace Nevergreen.Tests
             character.characterData = data;
             character.team = Team.Enemy;
             character.baseStats = new CombatStats { maxHP = 20, attack = 5, speed = 5 };
-            character.currentHP = 0;
+            character.currentHP = 10;
 
             var animator = go.AddComponent<Animator>();
             typeof(CombatCharacter).GetProperty("animator")?.SetValue(character, animator);
 
+            _recorder.SubscribeCharacter(character);
             return character;
-        }
-
-        private void InvokeEnqueueDeathParallel(CombatCharacter character, bool wasCritical = false)
-        {
-            var method = typeof(CharacterLifecycleManager).GetMethod(
-                "EnqueueDeathParallel",
-                BindingFlags.NonPublic | BindingFlags.Instance);
-            Assert.IsNotNull(method, "EnqueueDeathParallel method not found on CharacterLifecycleManager.");
-            method.Invoke(_lifecycle, new object[] { character, wasCritical });
         }
 
         private List<IAnimationStep> GetQueuedSteps()
@@ -89,17 +89,21 @@ namespace Nevergreen.Tests
         }
 
         [Test]
-        public void DeathsDuringBatch_FlushedAfterBatchAsSingleParallelStepThenFinalize()
+        public void DeathsDuringScope_FlushedAfterBatchAsSingleParallelStepThenFinalize()
         {
             var enemyA = CreateTestCharacter("enemy_a", "Enemy A");
             var enemyB = CreateTestCharacter("enemy_b", "Enemy B");
 
-            _queue.BeginBatch("Skill_UI_Batch");
-            _queue.Enqueue(new WaitTimerStep("HPBar_A", 0.3f));
-            InvokeEnqueueDeathParallel(enemyA);
-            _queue.Enqueue(new WaitTimerStep("HPBar_B", 0.3f));
-            InvokeEnqueueDeathParallel(enemyB);
-            _queue.EndBatch();
+            _recorder.BeginScope("Skill_UI_Batch");
+            enemyA.TakeDamage(20);
+            enemyB.TakeDamage(20);
+            var report = _recorder.EndScope();
+
+            _director.Present(report, () =>
+            {
+                _queue.Enqueue(new WaitTimerStep("HPBar_A", 0.3f));
+                _queue.Enqueue(new WaitTimerStep("HPBar_B", 0.3f));
+            });
 
             var steps = GetQueuedSteps();
             Assert.AreEqual(3, steps.Count, "Expected [UI_Batch, Deaths Parallel, Finalize Deaths].");
@@ -121,13 +125,13 @@ namespace Nevergreen.Tests
         }
 
         [Test]
-        public void DeathsOutsideBatch_InSameFrame_MergeIntoSingleParallelStep()
+        public void DeathsOutsideScope_InSameFrame_MergeIntoSingleParallelStep()
         {
             var enemyA = CreateTestCharacter("enemy_a", "Enemy A");
             var enemyB = CreateTestCharacter("enemy_b", "Enemy B");
 
-            InvokeEnqueueDeathParallel(enemyA);
-            InvokeEnqueueDeathParallel(enemyB);
+            enemyA.TakeDamage(20);
+            enemyB.TakeDamage(20);
 
             var steps = GetQueuedSteps();
             Assert.AreEqual(2, steps.Count, "Expected [Deaths Parallel, Finalize Deaths].");
@@ -148,14 +152,14 @@ namespace Nevergreen.Tests
             var enemyA = CreateTestCharacter("enemy_a", "Enemy A");
             var enemyB = CreateTestCharacter("enemy_b", "Enemy B");
 
-            InvokeEnqueueDeathParallel(enemyA);
+            enemyA.TakeDamage(20);
 
             var firstBatch = (ParallelStep)GetQueuedSteps()[0];
             Assert.IsFalse(firstBatch.HasStarted);
             firstBatch.Start();
             Assert.IsTrue(firstBatch.HasStarted);
 
-            InvokeEnqueueDeathParallel(enemyB);
+            enemyB.TakeDamage(20);
 
             var steps = GetQueuedSteps();
             Assert.AreEqual(4, steps.Count, "Expected two separate [Deaths Parallel, Finalize Deaths] pairs.");
@@ -170,7 +174,7 @@ namespace Nevergreen.Tests
             var enemyA = CreateTestCharacter("enemy_a", "Enemy A");
             var enemyB = CreateTestCharacter("enemy_b", "Enemy B");
 
-            InvokeEnqueueDeathParallel(enemyA);
+            enemyA.TakeDamage(20);
 
             var triggerMethod = typeof(AnimationQueueProcessor).GetMethod(
                 "TriggerSafeguard",
@@ -180,7 +184,7 @@ namespace Nevergreen.Tests
 
             Assert.AreEqual(0, GetQueuedSteps().Count);
 
-            InvokeEnqueueDeathParallel(enemyB);
+            enemyB.TakeDamage(20);
 
             var steps = GetQueuedSteps();
             Assert.AreEqual(2, steps.Count, "New death after safeguard should enqueue cleanly into a fresh ParallelStep.");
@@ -190,4 +194,3 @@ namespace Nevergreen.Tests
         }
     }
 }
-

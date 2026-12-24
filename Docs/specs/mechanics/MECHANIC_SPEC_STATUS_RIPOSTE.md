@@ -9,12 +9,12 @@ Target build: Unity 2022.3 + Windows
 The Riposte status effect allows a character to automatically counter-attack any attacker who targets them with a hostile action, regardless of whether the attack hits or misses, or deals damage.
 
 ## Scope
-- In scope: Counter-attack trigger conditions, standard combat calculation scaling based on status amplitude, stun checks (both pre-existing and applied by the triggering attack), and prevention of circular counter-attacks.
+- In scope: Counter-attack trigger conditions, standard combat calculation scaling based on status amplitude, per-character riposte animation and SFX playback, stun checks (both pre-existing and applied by the triggering attack), and prevention of circular counter-attacks.
 - Out of scope: Visual rendering of status icons.
 
 ## Source of Truth
-- Code: `Assets/Scripts/Combat/BattleSystem.cs` (Riposte execution loop), `Assets/Scripts/Data/SkillData.cs` (`StatusType.Riposte`), `Assets/Scripts/Combat/Effects/StatusEffect.cs` (standard application rules).
-- Data: `Assets/Scripts/Data/SkillData.cs` (`StatusType` enum contains `Riposte`)
+- Code: `Assets/Scripts/Combat/SkillExecutor.cs` (Riposte simulation loop), `Assets/Scripts/Combat/Presentation/CombatPresentationDirector.cs` (Riposte animation/SFX resolution & flinch interrupt choreography), `Assets/Scripts/Data/CharacterData.cs` (`riposteClip`, `riposteSFX`), `Assets/Scripts/Data/SkillData.cs` (`StatusType.Riposte`), `Assets/Scripts/Combat/Effects/StatusEffect.cs` (standard application rules).
+- Data: `Assets/Scripts/Data/SkillData.cs` (`StatusType` enum contains `Riposte`), `Assets/Scripts/Data/CharacterData.cs` (`riposteClip`, `riposteSFX`).
 
 ## Inputs
 - Trigger condition: Character is targeted by an attack skill (where `skill.targetScope == TargetScope.Enemies` and `skill.skillId != "riposte_counter"`).
@@ -31,8 +31,16 @@ Transitions:
 
 ## Timing Model
 - Update domain: combat action resolution.
-- Trigger timing: Counter-attacks are evaluated and queued at the end of the attacker's skill execution in `BattleSystem.ExecuteSkill`, after all hits and skill effects have been fully resolved.
-- Animation sequencing: Riposte counter-attacks are queued sequentially in the `BattleSystem.animationQueue` after the triggering attack's animation batch completes, ensuring clear visual separation.
+- Trigger timing: Counter-attacks are evaluated and queued at the end of the attacker's skill execution in `SkillExecutor.Execute`, after all hits and skill effects have been fully resolved and the triggering skill's UI batch has ended.
+- Animation sequencing: Riposte counter-attacks are queued sequentially in the `BattleSystem.animationQueue` after the triggering attack's animation batch completes, ensuring clear visual separation. When multiple characters trigger Riposte from a single AoE attack, their counter-attacks execute and animate sequentially in FIFO order.
+
+## Animation & Audio
+- Per-character assets: Each character defines a unique `riposteClip` (`AnimationClip`) and optional `riposteSFX` (`AudioClip`) on `CharacterData`.
+- Resolution: `SkillExecutor.ExecuteRiposteCounter` snapshots `riposter.characterData.riposteClip` and `riposter.characterData.riposteSFX` into the nested counter `SkillExecutionReport`, and `CombatPresentationDirector` builds all animation, SFX, HP tween, and log steps from that report.
+- Flinch interruption: When an animated Riposte triggers, `CombatPresentationDirector` starts the triggering attack and flinch fire-and-forget with a `CombatPresentationDirector.RiposteFlinchInterruptDelay` beat, and merges the triggering attack's UI batch into the first Riposte's parallel step so the Riposte animation interrupts the flinch cleanly without a `0.5s` UI gap.
+- Animator state contract: Each character's Animator Controller must contain a state whose name exactly matches `riposteClip.name` and returns to Idle when finished.
+- Missing clip fallback: If `riposteClip` is unassigned on the riposter's `CharacterData`, `CombatPresentationDirector` logs a `Debug.LogWarning` and skips enqueuing the user `AnimatorStep` (no generic `"Attack"` fallback or error). Counter-attack damage, target flinch, and `riposteSFX` (if assigned) still resolve normally.
+- Counter miss behavior: The riposte animation and `riposteSFX` still play even when the counter-attack misses; the attacker only flinches on hit.
 
 ## Determinism
 - Deterministic: Yes, the counter-attack resolves using the standard battle system and deterministic RNG seed.
@@ -77,3 +85,7 @@ Transitions:
   - `Riposte_SubjectToHitCritDefense`: Verifies that the counter-attack can miss/crit and is reduced by defense.
   - `Riposte_NoCircularTrigger`: Verifies that counter-attacks do not trigger further counter-attacks.
   - `Riposte_GuardRedirection`: Verifies that if a guarded ally is targeted, only the guardian triggers Riposte (if they have Riposte).
+  - `Riposte_WithAssignedClipAndSfx_EnqueuesAnimatorStepAndSoundStep`: Verifies that assigned `riposteClip` and `riposteSFX` enqueue the riposter's `AnimatorStep` and `PlaySoundStep` after the triggering attack batch.
+  - `Riposte_WithNoClipAssigned_LogsWarningAndSkipsUserAnimatorStep`: Verifies that an unassigned `riposteClip` logs a warning, skips the user `AnimatorStep`, and still resolves damage and target flinch.
+  - `Riposte_WhenCounterMisses_StillEnqueuesRiposteAnimationAndSfx`: Verifies that riposte animation and SFX still play when the counter-attack misses.
+  - `Riposte_MultipleRiposters_EnqueuesSequentialUniqueClips`: Verifies that multiple riposters triggered by an AoE enqueue their unique clips sequentially.

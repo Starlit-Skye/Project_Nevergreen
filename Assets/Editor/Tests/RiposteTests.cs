@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Nevergreen.Combat;
 using Nevergreen.Data;
 
@@ -226,6 +227,225 @@ namespace Nevergreen.Tests
             Assert.IsFalse(target.IsAlive, "Target should have died from the attack.");
             Assert.AreEqual(initialAttackerHP, attacker.currentHP, "Attacker should not take damage because the riposter died.");
             
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        private static Animator AttachAnimator(CombatCharacter character)
+        {
+            var anim = character.gameObject.AddComponent<Animator>();
+            typeof(CombatCharacter).GetProperty("animator").SetValue(character, anim);
+            return anim;
+        }
+
+        private static List<IAnimationStep> GetParallelChildSteps(ParallelStep parallel)
+        {
+            return (List<IAnimationStep>)typeof(ParallelStep)
+                .GetField("_steps", BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetValue(parallel);
+        }
+
+        private static string GetAnimatorStepStateName(AnimatorStep step)
+        {
+            return (string)typeof(AnimatorStep)
+                .GetField("_stateName", BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetValue(step);
+        }
+
+        [Test]
+        public void Riposte_WithAssignedClipAndSfx_EnqueuesAnimatorStepAndSoundStep()
+        {
+            var bs = MakeBattleSystem();
+            AttachAnimator(attacker);
+            AttachAnimator(target);
+
+            var riposteClip = new AnimationClip { name = "Target_Riposte_Slash" };
+            var riposteSfx = AudioClip.Create("RiposteClang", 1024, 1, 44100, false);
+            target.characterData.riposteClip = riposteClip;
+            target.characterData.riposteSFX = riposteSfx;
+
+            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+
+            var skill = CombatTestHelper.CreateDamageSkill(1.0f);
+            skill.guaranteedHit = true;
+            skill.animationClip = new AnimationClip { name = "Enemy_Attack" };
+            skill.effects.Add(new DamageEffect());
+
+            var enqueued = new List<IAnimationStep>();
+            bs.animationQueue.OnAnimationEnqueued += (step, count) => enqueued.Add(step);
+
+            CallExecuteSkill(bs, attacker, skill, new List<CombatCharacter> { target });
+
+            // Expected order when Riposte has a clip:
+            // [0] Attack parallel (with interruptible flinch + beat),
+            // [1] Riposte parallel (with triggering UI batch merged in, so no 0.5s UI gap),
+            // [2] Riposte UI batch
+            Assert.GreaterOrEqual(enqueued.Count, 3, "Riposte steps should be enqueued immediately after the triggering attack.");
+            Assert.IsTrue(enqueued[0].Name.StartsWith("Attacker:"), $"Expected attacker step first, got {enqueued[0].Name}");
+            Assert.AreEqual("Target:Riposte Counter", enqueued[1].Name, "Riposte animation step should immediately follow triggering attack to interrupt flinch.");
+
+            var attackParallel = enqueued[0] as ParallelStep;
+            Assert.IsNotNull(attackParallel);
+            var attackChildSteps = GetParallelChildSteps(attackParallel);
+            Assert.IsTrue(attackChildSteps.OfType<ActionStep>().Any(s => s.Name.EndsWith("_act_interruptible")),
+                "Triggering attack animation should be fire-and-forget so Riposte interrupts after the brief beat.");
+            Assert.IsFalse(attackChildSteps.OfType<AnimatorStep>().Any(),
+                "No blocking AnimatorStep should delay Riposte from interrupting the flinch.");
+            Assert.IsTrue(attackChildSteps.OfType<ActionStep>().Any(s => s.Name == "hit_interruptible_Target"),
+                "Riposter's flinch should be started fire-and-forget so Riposte can interrupt it.");
+            Assert.IsTrue(attackChildSteps.OfType<WaitTimerStep>().Any(s => s.Name == "hit_beat_Target"),
+                "A brief flinch beat should be enqueued before Riposte interrupts.");
+
+            var riposteParallel = enqueued[1] as ParallelStep;
+            Assert.IsNotNull(riposteParallel);
+            var childSteps = GetParallelChildSteps(riposteParallel);
+
+            var userAnimStep = childSteps.OfType<AnimatorStep>().FirstOrDefault(s => s.Name == "Target:Riposte Counter_act");
+            Assert.IsNotNull(userAnimStep, "Riposte AnimatorStep should be enqueued.");
+            Assert.AreEqual("Target_Riposte_Slash", GetAnimatorStepStateName(userAnimStep));
+
+            var sfxStep = childSteps.OfType<PlaySoundStep>().FirstOrDefault();
+            Assert.IsNotNull(sfxStep, "Riposte PlaySoundStep should be enqueued.");
+            Assert.AreEqual("PlaySFX_RiposteClang", sfxStep.Name);
+
+            Assert.IsTrue(childSteps.OfType<ParallelStep>().Any(s => s.Name.EndsWith("_UI_Batch")),
+                "Triggering attack UI batch should run in parallel with Riposte instead of delaying it.");
+
+            Object.DestroyImmediate(riposteClip);
+            Object.DestroyImmediate(riposteSfx);
+            Object.DestroyImmediate(skill.animationClip);
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void Riposte_WithNoClipAssigned_LogsWarningAndSkipsUserAnimatorStep()
+        {
+            var bs = MakeBattleSystem();
+            AttachAnimator(attacker);
+            AttachAnimator(target);
+
+            target.characterData.riposteClip = null;
+            target.characterData.riposteSFX = null;
+            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+
+            var skill = CombatTestHelper.CreateDamageSkill(1.0f);
+            skill.guaranteedHit = true;
+            skill.animationClip = new AnimationClip { name = "Enemy_Attack" };
+            skill.effects.Add(new DamageEffect());
+
+            var enqueued = new List<IAnimationStep>();
+            bs.animationQueue.OnAnimationEnqueued += (step, count) => enqueued.Add(step);
+
+            LogAssert.Expect(LogType.Warning, "[CombatPresentationDirector] Target has no riposte AnimationClip assigned. Skipping riposte animation.");
+
+            int initialAttackerHP = attacker.currentHP;
+            CallExecuteSkill(bs, attacker, skill, new List<CombatCharacter> { target });
+
+            Assert.Less(attacker.currentHP, initialAttackerHP, "Counter-attack damage should still resolve.");
+
+            var riposteParallel = enqueued.OfType<ParallelStep>().FirstOrDefault(s => s.Name == "Target:Riposte Counter");
+            Assert.IsNotNull(riposteParallel);
+            var childSteps = GetParallelChildSteps(riposteParallel);
+
+            Assert.IsFalse(childSteps.OfType<AnimatorStep>().Any(s => s.Name == "Target:Riposte Counter_act"),
+                "No user AnimatorStep should be enqueued when riposteClip is unassigned.");
+            Assert.IsTrue(childSteps.OfType<AnimatorStep>().Any(s => s.Name == "hit_Attacker"),
+                "Target flinch AnimatorStep should still play when the counter hits.");
+
+            Object.DestroyImmediate(skill.animationClip);
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void Riposte_WhenCounterMisses_StillEnqueuesRiposteAnimationAndSfx()
+        {
+            var bs = MakeBattleSystem();
+            AttachAnimator(attacker);
+            AttachAnimator(target);
+
+            var riposteClip = new AnimationClip { name = "Target_Riposte_Miss" };
+            var riposteSfx = AudioClip.Create("RiposteWhoosh", 1024, 1, 44100, false);
+            target.characterData.riposteClip = riposteClip;
+            target.characterData.riposteSFX = riposteSfx;
+
+            // Force counter-attack to miss
+            attacker.baseStats.dodge = 95;
+            target.baseStats.accuracy = 0;
+            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+
+            var skill = CombatTestHelper.CreateDamageSkill(1.0f);
+            skill.guaranteedHit = true;
+            skill.animationClip = new AnimationClip { name = "Enemy_Attack" };
+
+            var enqueued = new List<IAnimationStep>();
+            bs.animationQueue.OnAnimationEnqueued += (step, count) => enqueued.Add(step);
+
+            int initialAttackerHP = attacker.currentHP;
+            CallExecuteSkill(bs, attacker, skill, new List<CombatCharacter> { target });
+
+            Assert.AreEqual(initialAttackerHP, attacker.currentHP, "Counter-attack should have missed.");
+
+            var riposteParallel = enqueued.OfType<ParallelStep>().FirstOrDefault(s => s.Name == "Target:Riposte Counter");
+            Assert.IsNotNull(riposteParallel);
+            var childSteps = GetParallelChildSteps(riposteParallel);
+
+            var userAnimStep = childSteps.OfType<AnimatorStep>().FirstOrDefault(s => s.Name == "Target:Riposte Counter_act");
+            Assert.IsNotNull(userAnimStep, "Riposte AnimatorStep should still play on miss.");
+            Assert.AreEqual("Target_Riposte_Miss", GetAnimatorStepStateName(userAnimStep));
+            Assert.IsTrue(childSteps.OfType<PlaySoundStep>().Any(s => s.Name == "PlaySFX_RiposteWhoosh"),
+                "Riposte SFX should still play on miss.");
+            Assert.IsFalse(childSteps.OfType<AnimatorStep>().Any(s => s.Name == "hit_Attacker"),
+                "Attacker should not flinch when counter misses.");
+
+            Object.DestroyImmediate(riposteClip);
+            Object.DestroyImmediate(riposteSfx);
+            Object.DestroyImmediate(skill.animationClip);
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void Riposte_MultipleRiposters_EnqueuesSequentialUniqueClips()
+        {
+            var bs = MakeBattleSystem();
+            AttachAnimator(attacker);
+            AttachAnimator(target);
+            AttachAnimator(guardian);
+
+            var targetClip = new AnimationClip { name = "Target_Riposte" };
+            var guardianClip = new AnimationClip { name = "Guardian_Riposte" };
+            target.characterData.riposteClip = targetClip;
+            guardian.characterData.riposteClip = guardianClip;
+
+            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            guardian.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+
+            var aoeSkill = CombatTestHelper.CreateDamageSkill(0.5f);
+            aoeSkill.guaranteedHit = true;
+            aoeSkill.maxTargets = 2;
+            aoeSkill.animationClip = new AnimationClip { name = "Enemy_AoE" };
+            aoeSkill.effects.Add(new DamageEffect());
+
+            var enqueued = new List<IAnimationStep>();
+            bs.animationQueue.OnAnimationEnqueued += (step, count) => enqueued.Add(step);
+
+            CallExecuteSkill(bs, attacker, aoeSkill, new List<CombatCharacter> { target, guardian });
+
+            var riposteSteps = enqueued.OfType<ParallelStep>()
+                .Where(s => s.Name.EndsWith(":Riposte Counter"))
+                .ToList();
+
+            Assert.AreEqual(2, riposteSteps.Count, "Both riposters should enqueue sequential counter steps.");
+            Assert.AreEqual("Target:Riposte Counter", riposteSteps[0].Name);
+            Assert.AreEqual("Guardian:Riposte Counter", riposteSteps[1].Name);
+
+            var firstAnim = GetParallelChildSteps(riposteSteps[0]).OfType<AnimatorStep>().First(s => s.Name.EndsWith("_act"));
+            var secondAnim = GetParallelChildSteps(riposteSteps[1]).OfType<AnimatorStep>().First(s => s.Name.EndsWith("_act"));
+
+            Assert.AreEqual("Target_Riposte", GetAnimatorStepStateName(firstAnim));
+            Assert.AreEqual("Guardian_Riposte", GetAnimatorStepStateName(secondAnim));
+
+            Object.DestroyImmediate(targetClip);
+            Object.DestroyImmediate(guardianClip);
+            Object.DestroyImmediate(aoeSkill.animationClip);
             Object.DestroyImmediate(bs.gameObject);
         }
     }

@@ -39,6 +39,7 @@ Define ScriptableObject-backed character data templates for both player units (m
     - `takeDamageClip` (`AnimationClip`): Direct reference to the AnimationClip played when this character takes damage/flinches.
     - `moveForwardClip` (`AnimationClip`): Direct reference to the AnimationClip played when this character moves forward (toward rank 1) using the Move option in combat.
     - `moveBackwardClip` (`AnimationClip`): Direct reference to the AnimationClip played when this character moves backward (away from rank 1) using the Move option in combat.
+    - `riposteClip` (`AnimationClip`): Direct reference to the AnimationClip played when this character performs a Riposte counter-attack.
     - `actionsPerRound` (`int`): Action count (defaults to 1, clamped to min 1).
     - `statPerLevel` (`List<StatBlockData>`): List of stat assets corresponding to each level.
     - `availableSkills` (`List<SkillData>`): Equipped or active skills.
@@ -46,6 +47,7 @@ Define ScriptableObject-backed character data templates for both player units (m
     - `size` (`int`): Rank size footprint (1 to 4).
     - `leavesPileOnDeath` (`bool`): True if unit transforms into a pile corpse.
     - `defaultAIProfile` (`EnemyAIProfile`): AI script used if the unit belongs to the enemy team.
+    - `riposteSFX` (`AudioClip`): Sound effect played when this character performs a Riposte counter-attack.
     - `deathSFX` (`AudioClip`): Auditory feedback on defeat.
     - `bossMusicOverride` (`AudioClip`): Override background music track for boss fights.
 - Persistence keys: Save/Load systems serialize characters by referencing their `characterId` string, resolving details at runtime via the `GameDatabase` registries.

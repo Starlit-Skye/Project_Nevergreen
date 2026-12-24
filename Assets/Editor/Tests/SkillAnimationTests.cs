@@ -89,7 +89,7 @@ namespace Nevergreen.Tests
             attackSkill.targetScope = TargetScope.Enemies;
             attackSkill.animationClip = null;
 
-            UnityEngine.TestTools.LogAssert.Expect(LogType.Error, "[SkillExecutor] Skill 'Basic Attack' (attack_skill) has no AnimationClip assigned on UserChar! Falling back to generic animation.");
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Error, "[CombatPresentationDirector] Skill 'Basic Attack' (attack_skill) has no AnimationClip assigned on UserChar! Falling back to generic animation.");
 
             _battleSystem.ExecuteSkill(_user, attackSkill, new List<CombatCharacter> { _target });
 

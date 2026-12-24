@@ -15,7 +15,7 @@ namespace Nevergreen.Prototype
     /// Prototype combat UI. Manages skill buttons, HP bars, stats panel,
     /// target selection, and the player input flow.
     /// </summary>
-    public class CombatUI : MonoBehaviour
+    public class CombatUI : MonoBehaviour, ICombatPresentationView
     {
         [Header("UI Panels")]
         public GameObject skillPanel;
@@ -83,14 +83,15 @@ namespace Nevergreen.Prototype
             // Cache animation queue reference
             _animationQueue = system.animationQueue;
 
+            // Register this UI as the passive presentation view for combat animations/logs/HP bars
+            _battleSystem.PresentationDirector?.SetView(this);
+
             // Subscribe to events
             _battleSystem.OnBattleStarted += HandleBattleStarted;
             _battleSystem.OnRoundStarted += HandleRoundStarted;
             _battleSystem.OnTurnStarted += HandleTurnStarted;
             _battleSystem.OnWaitingForPlayerInput += HandleWaitingForInput;
-            _battleSystem.OnActionResolved += HandleActionResolved;
             _battleSystem.OnBattleEnded += HandleBattleEnded;
-            _battleSystem.OnCharacterDefeated += HandleCharacterDefeated;
             _battleSystem.OnCharacterSpawned += HandleCharacterSpawned;
 
             // Subscribe to animation queue lock state
@@ -157,13 +158,9 @@ namespace Nevergreen.Prototype
                 HPBar bar = barGo.GetComponent<HPBar>();
                 if (bar != null)
                 {
-                    bar.Initialize(c, _animationQueue);
+                    bar.Initialize(c);
                     _hpBars[c] = bar;
                 }
-
-                // Subscribe to status events for logging
-                c.OnStatusApplied += HandleStatusApplied;
-                c.OnPeriodicEffectApplied += HandlePeriodicEffectApplied;
             }
         }
 
@@ -220,28 +217,15 @@ namespace Nevergreen.Prototype
             ShowSkillButtons(actor);
         }
 
-        private void HandleActionResolved(CombatCharacter actor, SkillData skill, SkillContext context)
+        public ICombatHealthBarView HealthBarFor(CombatCharacter character)
         {
-            var target = context.primaryTarget;
-            if (target == null) return;
-
-            if (skill.modifier.IsHeal)
-            {
-                AddLog($"{actor.DisplayName} heals {target.DisplayName} for {context.calculatedValue} HP");
-            }
-            else if (context.didHit)
-            {
-                string critStr = context.isCritical ? " (CRIT!)" : "";
-                AddLog($"{actor.DisplayName} -> {target.DisplayName}: {context.calculatedValue} dmg{critStr}");
-            }
-            else
-            {
-                AddLog($"{actor.DisplayName} -> {target.DisplayName}: MISS!");
-            }
+            if (character == null) return null;
+            return _hpBars.TryGetValue(character, out var bar) ? bar : null;
         }
 
-        private void HandleCharacterDefeated(CombatCharacter character)
+        public void ShowDefeatedVisual(CombatCharacter character)
         {
+            if (character == null) return;
             AddLog($"{character.DisplayName} defeated!");
 
             // Grey out defeated character
@@ -257,43 +241,8 @@ namespace Nevergreen.Prototype
             HPBar bar = barGo.GetComponent<HPBar>();
             if (bar != null)
             {
-                bar.Initialize(character, _animationQueue);
+                bar.Initialize(character);
                 _hpBars[character] = bar;
-            }
-
-            // Subscribe to status events for logging
-            character.OnStatusApplied += HandleStatusApplied;
-            character.OnPeriodicEffectApplied += HandlePeriodicEffectApplied;
-        }
-
-        private void HandleStatusApplied(CombatCharacter target, StatusType type, bool succeeded, StatTarget? targetStat)
-        {
-            string statusName = type.ToString();
-            if ((type == StatusType.Buff || type == StatusType.Debuff) && targetStat.HasValue)
-            {
-                statusName = $"{targetStat.Value} {type}";
-            }
-
-            if (succeeded)
-            {
-                AddLog($"{target.DisplayName} afflicted with {statusName}!");
-            }
-            else
-            {
-                AddLog($"{target.DisplayName} resisted {statusName}.");
-            }
-        }
-
-        private void HandlePeriodicEffectApplied(CombatCharacter target, StatusType type, int amount)
-        {
-            string effectName = type.ToString();
-            if (type == StatusType.Restore)
-            {
-                AddLog($"{target.DisplayName} restored {amount} HP from {effectName}");
-            }
-            else
-            {
-                AddLog($"{target.DisplayName} takes {amount} {effectName} damage");
             }
         }
 
@@ -770,7 +719,7 @@ namespace Nevergreen.Prototype
             statsDisplayText.text = "Hover over a character to see stats";
         }
 
-        private void AddLog(string message)
+        public void AddLog(string message)
         {
             _logLines.Add(message);
             while (_logLines.Count > MAX_LOG_LINES)
@@ -801,23 +750,13 @@ namespace Nevergreen.Prototype
         {
             if (_battleSystem != null)
             {
+                _battleSystem.PresentationDirector?.SetView(null);
                 _battleSystem.OnBattleStarted -= HandleBattleStarted;
                 _battleSystem.OnRoundStarted -= HandleRoundStarted;
                 _battleSystem.OnTurnStarted -= HandleTurnStarted;
                 _battleSystem.OnWaitingForPlayerInput -= HandleWaitingForInput;
-                _battleSystem.OnActionResolved -= HandleActionResolved;
                 _battleSystem.OnBattleEnded -= HandleBattleEnded;
-                _battleSystem.OnCharacterDefeated -= HandleCharacterDefeated;
                 _battleSystem.OnCharacterSpawned -= HandleCharacterSpawned;
-            }
-
-            foreach (var c in _playerTeam.Concat(_enemyTeam))
-            {
-                if (c != null)
-                {
-                    c.OnStatusApplied -= HandleStatusApplied;
-                    c.OnPeriodicEffectApplied -= HandlePeriodicEffectApplied;
-                }
             }
 
             if (_animationQueue != null)
