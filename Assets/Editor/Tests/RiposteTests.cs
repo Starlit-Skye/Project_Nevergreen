@@ -275,12 +275,27 @@ namespace Nevergreen.Tests
 
             CallExecuteSkill(bs, attacker, skill, new List<CombatCharacter> { target });
 
-            // Expected order: [0] Attack parallel, [1] Attack UI batch, [2] Riposte parallel, [3] Riposte UI batch
-            Assert.GreaterOrEqual(enqueued.Count, 4, "Riposte steps should be enqueued after the triggering attack batch.");
+            // Expected order when Riposte has a clip:
+            // [0] Attack parallel (with interruptible flinch + beat),
+            // [1] Riposte parallel (with triggering UI batch merged in, so no 0.5s UI gap),
+            // [2] Riposte UI batch
+            Assert.GreaterOrEqual(enqueued.Count, 3, "Riposte steps should be enqueued immediately after the triggering attack.");
             Assert.IsTrue(enqueued[0].Name.StartsWith("Attacker:"), $"Expected attacker step first, got {enqueued[0].Name}");
-            Assert.AreEqual("Target:Riposte Counter", enqueued[2].Name, "Riposte animation step should follow triggering attack batch.");
+            Assert.AreEqual("Target:Riposte Counter", enqueued[1].Name, "Riposte animation step should immediately follow triggering attack to interrupt flinch.");
 
-            var riposteParallel = enqueued[2] as ParallelStep;
+            var attackParallel = enqueued[0] as ParallelStep;
+            Assert.IsNotNull(attackParallel);
+            var attackChildSteps = GetParallelChildSteps(attackParallel);
+            Assert.IsTrue(attackChildSteps.OfType<ActionStep>().Any(s => s.Name.EndsWith("_act_interruptible")),
+                "Triggering attack animation should be fire-and-forget so Riposte interrupts after the brief beat.");
+            Assert.IsFalse(attackChildSteps.OfType<AnimatorStep>().Any(),
+                "No blocking AnimatorStep should delay Riposte from interrupting the flinch.");
+            Assert.IsTrue(attackChildSteps.OfType<ActionStep>().Any(s => s.Name == "hit_interruptible_Target"),
+                "Riposter's flinch should be started fire-and-forget so Riposte can interrupt it.");
+            Assert.IsTrue(attackChildSteps.OfType<WaitTimerStep>().Any(s => s.Name == "hit_beat_Target"),
+                "A brief flinch beat should be enqueued before Riposte interrupts.");
+
+            var riposteParallel = enqueued[1] as ParallelStep;
             Assert.IsNotNull(riposteParallel);
             var childSteps = GetParallelChildSteps(riposteParallel);
 
@@ -291,6 +306,9 @@ namespace Nevergreen.Tests
             var sfxStep = childSteps.OfType<PlaySoundStep>().FirstOrDefault();
             Assert.IsNotNull(sfxStep, "Riposte PlaySoundStep should be enqueued.");
             Assert.AreEqual("PlaySFX_RiposteClang", sfxStep.Name);
+
+            Assert.IsTrue(childSteps.OfType<ParallelStep>().Any(s => s.Name.EndsWith("_UI_Batch")),
+                "Triggering attack UI batch should run in parallel with Riposte instead of delaying it.");
 
             Object.DestroyImmediate(riposteClip);
             Object.DestroyImmediate(riposteSfx);

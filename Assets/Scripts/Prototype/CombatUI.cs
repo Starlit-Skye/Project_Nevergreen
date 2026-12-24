@@ -225,28 +225,51 @@ namespace Nevergreen.Prototype
             var target = context.primaryTarget;
             if (target == null) return;
 
+            string logMessage;
             if (skill.modifier.IsHeal)
             {
-                AddLog($"{actor.DisplayName} heals {target.DisplayName} for {context.calculatedValue} HP");
+                logMessage = $"{actor.DisplayName} heals {target.DisplayName} for {context.calculatedValue} HP";
             }
             else if (context.didHit)
             {
                 string critStr = context.isCritical ? " (CRIT!)" : "";
-                AddLog($"{actor.DisplayName} -> {target.DisplayName}: {context.calculatedValue} dmg{critStr}");
+                logMessage = $"{actor.DisplayName} -> {target.DisplayName}: {context.calculatedValue} dmg{critStr}";
             }
             else
             {
-                AddLog($"{actor.DisplayName} -> {target.DisplayName}: MISS!");
+                logMessage = $"{actor.DisplayName} -> {target.DisplayName}: MISS!";
+            }
+
+            if (_animationQueue != null)
+            {
+                _animationQueue.Enqueue(new ActionStep($"UI Log {actor.DisplayName}", () => AddLog(logMessage)));
+            }
+            else
+            {
+                AddLog(logMessage);
             }
         }
 
         private void HandleCharacterDefeated(CombatCharacter character)
         {
-            AddLog($"{character.DisplayName} defeated!");
+            System.Action applyDefeatUI = () =>
+            {
+                if (character == null) return;
+                AddLog($"{character.DisplayName} defeated!");
 
-            // Grey out defeated character
-            var sr = character.GetComponentInChildren<SpriteRenderer>();
-            if (sr != null) sr.color = new Color(0.3f, 0.3f, 0.3f, 0.5f);
+                // Grey out defeated character
+                var sr = character.GetComponentInChildren<SpriteRenderer>();
+                if (sr != null) sr.color = new Color(0.3f, 0.3f, 0.3f, 0.5f);
+            };
+
+            if (_animationQueue != null)
+            {
+                _animationQueue.Enqueue(new ActionStep($"UI Defeat {character.DisplayName}", applyDefeatUI));
+            }
+            else
+            {
+                applyDefeatUI();
+            }
         }
 
         private void HandleCharacterSpawned(CombatCharacter character)

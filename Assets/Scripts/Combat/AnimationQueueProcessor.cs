@@ -85,6 +85,17 @@ namespace Nevergreen.Combat
         }
 
         /// <summary>
+        /// Ends the current batch and returns it without enqueueing, so a caller
+        /// (e.g., an immediate Riposte interrupt) can merge it into the next step.
+        /// </summary>
+        public ParallelStep ExtractActiveBatch()
+        {
+            var batch = _activeBatch;
+            _activeBatch = null;
+            return batch;
+        }
+
+        /// <summary>
         /// Enqueue a new animation step. Automatically locks input on first entry.
         /// </summary>
         public void Enqueue(IAnimationStep step)

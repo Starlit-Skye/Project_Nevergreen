@@ -15,6 +15,11 @@ namespace Nevergreen.Combat
         public event Action<SkillContext, CombatCharacter> OnBeforeDamageCalculationPerTarget;
         public event Action<CombatCharacter, SkillData, SkillContext> OnActionResolved;
 
+        /// <summary>
+        /// Brief hit-reaction beat (seconds) before a Riposte animation interrupts the riposter's flinch.
+        /// </summary>
+        public const float RiposteFlinchInterruptDelay = 1.2f;
+
         private AnimationQueueProcessor _animationQueue;
         private EnemySkillBanner _enemySkillBanner;
         private BattleSystem _battleSystem;
@@ -47,6 +52,11 @@ namespace Nevergreen.Combat
 
         public void Execute(CombatCharacter user, SkillData skill, List<CombatCharacter> targets, System.Random rng)
         {
+            ExecuteInternal(user, skill, targets, rng, extraParallelStep: null);
+        }
+
+        private void ExecuteInternal(CombatCharacter user, SkillData skill, List<CombatCharacter> targets, System.Random rng, IAnimationStep extraParallelStep)
+        {
             user.RecordSkillUse(skill);
 
             var ctx = new SkillContext(user, skill, targets, _battleSystem, rng);
@@ -74,37 +84,9 @@ namespace Nevergreen.Combat
                     skillAnimParallel.AddStep(new PlaySoundStep(skill.sfx));
                 }
 
-                if (skill.skillId == "riposte_counter" && skill.animationClip == null)
+                if (extraParallelStep != null)
                 {
-                    // Riposte with no clip assigned: warning already logged in ExecuteRiposteCounter; skip user animation step.
-                }
-                else if (user.animator != null)
-                {
-                    string stateName;
-                    float duration = 1.0f;
-
-                    if (skill.animationClip != null)
-                    {
-                        stateName = skill.animationClip.name;
-                        if (skill.animationClip.length > 0f)
-                        {
-                            duration = skill.animationClip.length;
-                        }
-                    }
-                    else
-                    {
-                        Debug.LogError($"[SkillExecutor] Skill '{skill.displayName}' ({skill.skillId}) has no AnimationClip assigned on {user.DisplayName}! Falling back to generic animation.");
-                        stateName = (skill.targetScope == TargetScope.Self || skill.targetScope == TargetScope.Allies)
-                            ? "Cast"
-                            : "Attack";
-                    }
-
-                    skillAnimParallel.AddStep(new AnimatorStep($"{user.DisplayName}:{skill.displayName}_act", user.animator, stateName, duration));
-                }
-                else
-                {
-                    // Fallback
-                    skillAnimParallel.AddStep(new WaitTimerStep($"{user.DisplayName}:{skill.displayName}_wait", 1.0f));
+                    skillAnimParallel.AddStep(extraParallelStep);
                 }
 
                 // Enqueue parallel group now (it will gather steps before starting next frame)
@@ -121,6 +103,10 @@ namespace Nevergreen.Combat
             {
                 _battleSystem.BeginFormationVisualCapture();
             }
+
+            List<(CombatCharacter riposter, int amplitude)> pendingRipostes = null;
+            bool hasAnimatedRiposte = false;
+            ParallelStep deferredUiBatch = null;
 
             try
             {
@@ -168,7 +154,22 @@ namespace Nevergreen.Combat
                             // The Guardian always flinches and takes the effects
                             if (finalTarget.animator != null)
                             {
-                                skillAnimParallel.AddStep(new AnimatorStep($"hit_{finalTarget.DisplayName}", finalTarget.animator, finalTarget.TakeDamageStateName, finalTarget.TakeDamageClipDuration));
+                                bool willRiposteInterrupt = CanTriggerRiposteAnimation(skill, user, finalTarget);
+                                if (willRiposteInterrupt)
+                                {
+                                    // Trigger flinch fire-and-forget + brief beat so Riposte interrupts the flinch sprite
+                                    var targetAnim = finalTarget.animator;
+                                    string flinchState = finalTarget.TakeDamageStateName;
+                                    skillAnimParallel.AddStep(new ActionStep($"hit_interruptible_{finalTarget.DisplayName}", () =>
+                                    {
+                                        if (targetAnim != null) targetAnim.Play(flinchState, 0, 0f);
+                                    }));
+                                    skillAnimParallel.AddStep(new WaitTimerStep($"hit_beat_{finalTarget.DisplayName}", RiposteFlinchInterruptDelay));
+                                }
+                                else
+                                {
+                                    skillAnimParallel.AddStep(new AnimatorStep($"hit_{finalTarget.DisplayName}", finalTarget.animator, finalTarget.TakeDamageStateName, finalTarget.TakeDamageClipDuration));
+                                }
                             }
 
                             // The Protected ally also flinches if they were the original target
@@ -183,6 +184,92 @@ namespace Nevergreen.Combat
                         OnActionResolved?.Invoke(user, skill, ctx);
                     }
                 }
+                // Collect eligible riposters before closing the UI batch so an animated Riposte
+                // can interrupt the riposter's flinch without waiting for a 0.5s UI batch gap.
+                if (skill.skillId != "riposte_counter" && skill.targetScope == TargetScope.Enemies && user.IsAlive)
+                {
+                    var uniqueAttacked = new HashSet<CombatCharacter>();
+                    for (int hit = 0; hit < ctx.totalHits; hit++)
+                    {
+                        foreach (var target in targets)
+                        {
+                            if (!target.IsAlive && !target.IsPile) continue;
+                            CombatCharacter finalTarget = CombatCalculator.GetEffectiveTarget(target, ctx);
+                            if (finalTarget != null && finalTarget.IsAlive)
+                            {
+                                uniqueAttacked.Add(finalTarget);
+                            }
+                        }
+                    }
+
+                    foreach (var riposter in uniqueAttacked)
+                    {
+                        var riposteStatus = riposter.statusEffects.FirstOrDefault(s => s.type == StatusType.Riposte && !s.IsExpired);
+                        if (riposteStatus != null && !riposter.isStunned)
+                        {
+                            if (pendingRipostes == null) pendingRipostes = new List<(CombatCharacter, int)>();
+                            pendingRipostes.Add((riposter, riposteStatus.amplitude));
+                            if (riposter.characterData != null && riposter.characterData.riposteClip != null)
+                            {
+                                hasAnimatedRiposte = true;
+                            }
+                        }
+                    }
+                }
+                // Add user's skill animation step now that we know whether an animated Riposte will interrupt it.
+                if (skillAnimParallel != null)
+                {
+                    if (skill.skillId == "riposte_counter" && skill.animationClip == null)
+                    {
+                        // Riposte with no clip assigned: warning already logged in ExecuteRiposteCounter; skip user animation step.
+                    }
+                    else if (user.animator != null)
+                    {
+                        string stateName;
+                        float duration = 1.0f;
+
+                        if (skill.animationClip != null)
+                        {
+                            stateName = skill.animationClip.name;
+                            if (skill.animationClip.length > 0f)
+                            {
+                                duration = skill.animationClip.length;
+                            }
+                        }
+                        else
+                        {
+                            Debug.LogError($"[SkillExecutor] Skill '{skill.displayName}' ({skill.skillId}) has no AnimationClip assigned on {user.DisplayName}! Falling back to generic animation.");
+                            stateName = (skill.targetScope == TargetScope.Self || skill.targetScope == TargetScope.Allies)
+                                ? "Cast"
+                                : "Attack";
+                        }
+
+                        if (hasAnimatedRiposte)
+                        {
+                            // Fire-and-forget attack swing + brief beat so Riposte interrupts the flinch sprite
+                            // instead of waiting for the full attack animation to complete.
+                            var userAnim = user.animator;
+                            skillAnimParallel.AddStep(new ActionStep($"{user.DisplayName}:{skill.displayName}_act_interruptible", () =>
+                            {
+                                if (userAnim != null) userAnim.Play(stateName, 0, 0f);
+                            }));
+                            skillAnimParallel.AddStep(new WaitTimerStep($"{user.DisplayName}:{skill.displayName}_riposte_beat", RiposteFlinchInterruptDelay));
+                        }
+                        else
+                        {
+                            skillAnimParallel.AddStep(new AnimatorStep($"{user.DisplayName}:{skill.displayName}_act", user.animator, stateName, duration));
+                        }
+                    }
+                    else if (!hasAnimatedRiposte)
+                    {
+                        // Fallback
+                        skillAnimParallel.AddStep(new WaitTimerStep($"{user.DisplayName}:{skill.displayName}_wait", 1.0f));
+                    }
+                    else
+                    {
+                        skillAnimParallel.AddStep(new WaitTimerStep($"{user.DisplayName}:{skill.displayName}_riposte_beat", RiposteFlinchInterruptDelay));
+                    }
+                }
             }
             finally
             {
@@ -193,43 +280,43 @@ namespace Nevergreen.Combat
 
                 if (_animationQueue != null)
                 {
-                    _animationQueue.EndBatch();
+                    if (hasAnimatedRiposte)
+                    {
+                        // Merge triggering attack's UI batch into the first Riposte parallel step
+                        // so Riposte immediately interrupts the flinch without a 0.5s UI delay.
+                        deferredUiBatch = _animationQueue.ExtractActiveBatch();
+                    }
+                    else
+                    {
+                        _animationQueue.EndBatch();
+                    }
                 }
             }
 
-            // --- Riposte Trigger Check ---
-            // Only trigger if this is a hostile skill and NOT already a Riposte counter-attack
-            if (skill.skillId != "riposte_counter" && skill.targetScope == TargetScope.Enemies)
+            // --- Riposte Execution ---
+            if (pendingRipostes != null)
             {
-                var uniqueAttacked = new HashSet<CombatCharacter>();
-                for (int hit = 0; hit < ctx.totalHits; hit++)
+                for (int i = 0; i < pendingRipostes.Count; i++)
                 {
-                    foreach (var target in targets)
-                    {
-                        if (!target.IsAlive && !target.IsPile) continue;
-                        CombatCharacter finalTarget = CombatCalculator.GetEffectiveTarget(target, ctx);
-                        if (finalTarget != null && finalTarget.IsAlive)
-                        {
-                            uniqueAttacked.Add(finalTarget);
-                        }
-                    }
-                }
-
-                if (user.IsAlive)
-                {
-                    foreach (var riposter in uniqueAttacked)
-                    {
-                        var riposteStatus = riposter.statusEffects.FirstOrDefault(s => s.type == StatusType.Riposte && !s.IsExpired);
-                        if (riposteStatus != null && !riposter.isStunned)
-                        {
-                            ExecuteRiposteCounter(riposter, user, riposteStatus.amplitude, rng);
-                        }
-                    }
+                    var (riposter, amplitude) = pendingRipostes[i];
+                    ExecuteRiposteCounter(riposter, user, amplitude, rng, i == 0 ? deferredUiBatch : null);
                 }
             }
         }
 
-        private void ExecuteRiposteCounter(CombatCharacter riposter, CombatCharacter target, int amplitude, System.Random rng)
+        private static bool CanTriggerRiposteAnimation(SkillData triggeringSkill, CombatCharacter attacker, CombatCharacter defender)
+        {
+            if (triggeringSkill == null || triggeringSkill.skillId == "riposte_counter" || triggeringSkill.targetScope != TargetScope.Enemies)
+                return false;
+            if (attacker == null || !attacker.IsAlive || defender == null || !defender.IsAlive || defender.isStunned)
+                return false;
+            if (defender.characterData == null || defender.characterData.riposteClip == null)
+                return false;
+
+            return defender.statusEffects.Any(s => s.type == StatusType.Riposte && !s.IsExpired);
+        }
+
+        private void ExecuteRiposteCounter(CombatCharacter riposter, CombatCharacter target, int amplitude, System.Random rng, IAnimationStep extraParallelStep = null)
         {
             var riposteSkill = ScriptableObject.CreateInstance<SkillData>();
             riposteSkill.skillId = "riposte_counter";
@@ -256,7 +343,7 @@ namespace Nevergreen.Combat
 
             try
             {
-                Execute(riposter, riposteSkill, new List<CombatCharacter> { target }, rng);
+                ExecuteInternal(riposter, riposteSkill, new List<CombatCharacter> { target }, rng, extraParallelStep);
             }
             finally
             {

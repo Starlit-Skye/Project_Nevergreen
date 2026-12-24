@@ -104,6 +104,13 @@ namespace Nevergreen.Prototype
 
         private void HandleStateChanged(CombatCharacter c, LifeState state) 
         { 
+            // When entering Dying with an active animation queue, defer visual hide/snap until
+            // the queued HP tween and Finalize Deaths (Pile/Destroyed) complete.
+            if (state == LifeState.Dying && _animationQueue != null)
+            {
+                return;
+            }
+
             UpdateStateConfig();
             Refresh(); 
         }
