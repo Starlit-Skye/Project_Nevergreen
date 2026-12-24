@@ -32,6 +32,9 @@ namespace Nevergreen.Data
         [Tooltip("Direct reference to the AnimationClip played when this character moves backward (away from rank 1) using the Move option.")]
         public AnimationClip moveBackwardClip;
 
+        [Tooltip("Direct reference to the AnimationClip played when this character performs a Riposte counter-attack.")]
+        public AnimationClip riposteClip;
+
         [Tooltip("Number of actions this character gets per round. Most characters = 1, some bosses = 2.")]
         [Min(1)]
         public int actionsPerRound = 1;
@@ -72,6 +75,9 @@ namespace Nevergreen.Data
         }
 
         [Header("Audio")]
+        [Tooltip("Sound effect played when this character performs a Riposte counter-attack.")]
+        public AudioClip riposteSFX;
+
         [Tooltip("Sound effect played when this character is defeated.")]
         public AudioClip deathSFX;
 

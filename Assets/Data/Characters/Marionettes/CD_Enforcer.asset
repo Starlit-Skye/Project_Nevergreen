@@ -19,6 +19,7 @@ MonoBehaviour:
   takeDamageClip: {fileID: 7400000, guid: f647db235fd6d4e499e988ee1412e397, type: 2}
   moveForwardClip: {fileID: 7400000, guid: 3b7a4da9072f07f4fbb823b564940cbf, type: 2}
   moveBackwardClip: {fileID: 7400000, guid: 1f7160d6454b5b0479cc08eac81df981, type: 2}
+  riposteClip: {fileID: 7400000, guid: 73346cfa7c7a6944b856bd832a343e60, type: 2}
   actionsPerRound: 1
   statPerLevel:
   - {fileID: 11400000, guid: 1b9277e86e19df24d958a4a46298ce90, type: 2}
@@ -42,5 +43,6 @@ MonoBehaviour:
   size: 1
   leavesPileOnDeath: 1
   defaultAIProfile: {fileID: 0}
+  riposteSFX: {fileID: 8300000, guid: e3aed9bc88647514e8fb6067cec27527, type: 3}
   deathSFX: {fileID: 0}
   bossMusicOverride: {fileID: 0}

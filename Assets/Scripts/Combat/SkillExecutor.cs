@@ -74,7 +74,11 @@ namespace Nevergreen.Combat
                     skillAnimParallel.AddStep(new PlaySoundStep(skill.sfx));
                 }
 
-                if (user.animator != null)
+                if (skill.skillId == "riposte_counter" && skill.animationClip == null)
+                {
+                    // Riposte with no clip assigned: warning already logged in ExecuteRiposteCounter; skip user animation step.
+                }
+                else if (user.animator != null)
                 {
                     string stateName;
                     float duration = 1.0f;
@@ -237,9 +241,34 @@ namespace Nevergreen.Combat
             riposteSkill.targetScope = TargetScope.Enemies;
             riposteSkill.effects.Add(new DamageEffect());
 
+            if (riposter.characterData != null)
+            {
+                riposteSkill.animationClip = riposter.characterData.riposteClip;
+                riposteSkill.sfx = riposter.characterData.riposteSFX;
+            }
+
+            if (riposteSkill.animationClip == null)
+            {
+                Debug.LogWarning($"[SkillExecutor] {riposter.DisplayName} has no riposte AnimationClip assigned. Skipping riposte animation.");
+            }
+
             Debug.Log($"[SkillExecutor] {riposter.DisplayName} counter-attacks {target.DisplayName} with {amplitude}% amplitude!");
 
-            Execute(riposter, riposteSkill, new List<CombatCharacter> { target }, rng);
+            try
+            {
+                Execute(riposter, riposteSkill, new List<CombatCharacter> { target }, rng);
+            }
+            finally
+            {
+                if (Application.isPlaying)
+                {
+                    UnityEngine.Object.Destroy(riposteSkill);
+                }
+                else
+                {
+                    UnityEngine.Object.DestroyImmediate(riposteSkill);
+                }
+            }
         }
     }
 }
