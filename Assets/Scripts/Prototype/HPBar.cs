@@ -1,16 +1,17 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using DG.Tweening;
 using Nevergreen.Combat;
-using System.Linq;
 
 namespace Nevergreen.Prototype
 {
     /// <summary>
-    /// World-space HP bar that follows a CombatCharacter.
+    /// Passive world-space HP bar view that follows a CombatCharacter.
+    /// Visual updates during combat are driven by CombatPresentationDirector via ICombatHealthBarView.
     /// </summary>
-    public class HPBar : MonoBehaviour
+    public class HPBar : MonoBehaviour, ICombatHealthBarView
     {
         [Header("References")]
         public Slider hpSlider;
@@ -31,119 +32,49 @@ namespace Nevergreen.Prototype
         public Color pileColor = new Color(0.4f, 0.4f, 0.4f);  // Gray
 
         private CombatCharacter _target;
-        private AnimationQueueProcessor _animationQueue;
 
         private int _currentMaxHP;
         private Color _currentColor;
 
         /// <summary>
-        /// Initialize with target and animation queue reference.
-        /// Used by CombatUI to inject the shared queue.
+        /// Bind this view to a target character and snap to its initial live state.
         /// </summary>
-        public void Initialize(CombatCharacter target, AnimationQueueProcessor queue)
+        public void Initialize(CombatCharacter target)
         {
-            _animationQueue = queue;
             SetTarget(target);
         }
 
         public void SetTarget(CombatCharacter target)
         {
-            if (_target != null)
-            {
-                Unsubscribe();
-            }
-
             _target = target;
 
-            if (nameText != null)
+            if (nameText != null && target != null)
                 nameText.text = target.DisplayName;
 
-            if (_target != null)
-            {
-                Subscribe();
-            }
-
-            UpdateStateConfig();
             Refresh();
             UpdatePosition();
-        }
-
-        private void Subscribe()
-        {
-            if (_target == null) return;
-            _target.OnDamageTaken += HandleDamage;
-            _target.OnHealed += HandleHeal;
-            _target.OnStatsChanged += HandleStatsChanged;
-            _target.OnStateChanged += HandleStateChanged;
-        }
-
-        private void Unsubscribe()
-        {
-            if (_target == null) return;
-            _target.OnDamageTaken -= HandleDamage;
-            _target.OnHealed -= HandleHeal;
-            _target.OnStatsChanged -= HandleStatsChanged;
-            _target.OnStateChanged -= HandleStateChanged;
-        }
-
-        private void HandleDamage(CombatCharacter c, int amount)
-        {
-            AnimateHPChange();
-        }
-
-        private void HandleHeal(CombatCharacter c, int amount)
-        {
-            AnimateHPChange();
-        }
-
-        private void HandleStatsChanged(CombatCharacter c) 
-        { 
-            UpdateStateConfig();
-            Refresh(); 
-        }
-
-        private void HandleStateChanged(CombatCharacter c, LifeState state) 
-        { 
-            // When entering Dying with an active animation queue, defer visual hide/snap until
-            // the queued HP tween and Finalize Deaths (Pile/Destroyed) complete.
-            if (state == LifeState.Dying && _animationQueue != null)
-            {
-                return;
-            }
-
-            UpdateStateConfig();
-            Refresh(); 
         }
 
         private void UpdateStateConfig()
         {
             if (_target == null) return;
 
-            _currentMaxHP = _target.baseStats != null ? _target.GetEffectiveStats().maxHP : 0;
-            if (_target.IsPile)
-            {
-                _currentMaxHP /= 2;
-                _currentColor = pileColor;
-            }
-            else
-            {
-                _currentColor = aliveColor;
-            }
+            _currentMaxHP = CombatEventRecorder.ResolveDisplayMaxHP(_target);
+            _currentColor = _target.IsPile ? pileColor : aliveColor;
 
             if (fillImage != null)
                 fillImage.color = _currentColor;
         }
 
-        private void AnimateHPChange()
+        public Tween CreateHPTween(int toHP, int maxHP, float duration)
         {
-            if (_target == null) return;
+            _currentMaxHP = maxHP;
 
-            float targetRatio = _currentMaxHP > 0
-                ? (float)_target.currentHP / _currentMaxHP
+            float targetRatio = maxHP > 0
+                ? (float)toHP / maxHP
                 : 0f;
 
             Tween tween = null;
-            float duration = 0.5f;
 
             if (hpSlider != null)
             {
@@ -156,47 +87,34 @@ namespace Nevergreen.Prototype
 
             if (tween != null)
             {
+                int capturedMax = maxHP;
+                int capturedTo = toHP;
+
                 tween.OnUpdate(() =>
                 {
                     float currentRatio = hpSlider != null ? hpSlider.value : (fillImage != null ? fillImage.fillAmount : targetRatio);
                     if (hpText != null)
                     {
-                        int displayedHP = Mathf.RoundToInt(currentRatio * _currentMaxHP);
-                        hpText.text = $"{displayedHP}/{_currentMaxHP}";
+                        int displayedHP = Mathf.RoundToInt(currentRatio * capturedMax);
+                        hpText.text = $"{displayedHP}/{capturedMax}";
                     }
                 });
 
                 tween.OnComplete(() =>
                 {
-                    Refresh();
+                    SetHP(capturedTo, capturedMax);
                 });
+            }
 
-                if (_animationQueue != null)
-                {
-                    _animationQueue.Enqueue(new DOTweenStep($"{_target.DisplayName} UI HP Update", tween, duration));
-                }
-                else
-                {
-                    tween.Play();
-                }
-            }
-            else
-            {
-                Refresh();
-            }
+            return tween;
         }
 
-        private void OnDestroy()
+        public void SetHP(int hp, int maxHP)
         {
-            Unsubscribe();
-        }
+            _currentMaxHP = maxHP;
 
-        public void Refresh()
-        {
-            if (_target == null) return;
-
-            float ratio = _currentMaxHP > 0
-                ? (float)_target.currentHP / _currentMaxHP
+            float ratio = maxHP > 0
+                ? (float)hp / maxHP
                 : 0f;
 
             if (hpSlider != null)
@@ -210,21 +128,15 @@ namespace Nevergreen.Prototype
 
             if (hpText != null)
             {
-                hpText.text = _currentMaxHP > 0
-                    ? $"{_target.currentHP}/{_currentMaxHP}"
+                hpText.text = maxHP > 0
+                    ? $"{hp}/{maxHP}"
                     : "0/0";
             }
-
-            RefreshStatusIcons();
-
-            // Hide if destroyed or dying (if we want dying to hide immediately)
-            // But keep it for Alive, Pile, and Downed.
-            gameObject.SetActive(_target.IsAlive || _target.IsPile || _target.IsDowned);
         }
 
-        private void RefreshStatusIcons()
+        public void SetStatusIcons(IReadOnlyList<StatusIconSnapshot> icons, bool showIcons)
         {
-            if (statusIconContainer == null || statusIconPrefab == null || _target == null) return;
+            if (statusIconContainer == null || statusIconPrefab == null) return;
 
             // Clear existing icons
             for (int i = statusIconContainer.childCount - 1; i >= 0; i--)
@@ -240,21 +152,16 @@ namespace Nevergreen.Prototype
                 }
             }
 
-            if (!_target.IsAlive && !_target.IsDowned) return;
+            if (!showIcons || icons == null || icons.Count == 0) return;
 
             var config = Data.GameDatabase.Instance != null ? Data.GameDatabase.Instance.CombatConfig : null;
             if (config == null) return;
 
-            // Group active statuses by Type
-            var activeStatuses = _target.statusEffects.Where(s => !s.IsExpired);
-            var grouped = activeStatuses.GroupBy(s => s.type);
-
-            foreach (var group in grouped)
+            for (int i = 0; i < icons.Count; i++)
             {
-                var statusType = group.Key;
-
-                Sprite iconSprite = config.GetStatusIcon(statusType, (Nevergreen.Data.StatTarget)(-1));
-                if (iconSprite == null) continue; // Skip if no icon is mapped
+                var snapshot = icons[i];
+                Sprite iconSprite = config.GetStatusIcon(snapshot.StatusType, (Nevergreen.Data.StatTarget)(-1));
+                if (iconSprite == null) continue;
 
                 GameObject iconGO = Instantiate(statusIconPrefab, statusIconContainer);
                 iconGO.SetActive(true);
@@ -265,23 +172,35 @@ namespace Nevergreen.Prototype
                     img.sprite = iconSprite;
                 }
 
-                // If the prefab has text components, update them (e.g. for stack count)
                 var texts = iconGO.GetComponentsInChildren<TextMeshProUGUI>();
                 foreach (var txt in texts)
                 {
-                    // By convention, if there are multiple stacks, show the count. Otherwise empty.
-                    // Or if there's a specific need, can format it differently.
-                    int stackCount = group.Count();
-                    txt.text = stackCount > 1 ? stackCount.ToString() : "";
+                    txt.text = snapshot.StackCount > 1 ? snapshot.StackCount.ToString() : "";
                 }
 
-                // Initialize the tooltip trigger (which is already on the prefab)
                 var trigger = iconGO.GetComponent<Nevergreen.UI.StatusIconTooltipTrigger>();
                 if (trigger != null)
                 {
-                    trigger.Initialize(group.First());
+                    trigger.Initialize(snapshot.Representative);
                 }
             }
+        }
+
+        /// <summary>
+        /// Snaps this HP bar to the target character's current live state.
+        /// Used during initialization, turn-start failsafe, Pile/Destroyed finalization, and unit tests.
+        /// </summary>
+        public void Refresh()
+        {
+            if (_target == null) return;
+
+            UpdateStateConfig();
+            SetHP(_target.currentHP, _currentMaxHP);
+
+            bool showIcons = _target.IsAlive || _target.IsDowned;
+            SetStatusIcons(CombatEventRecorder.BuildStatusIconSnapshots(_target, showIcons), showIcons);
+
+            gameObject.SetActive(_target.IsAlive || _target.IsPile || _target.IsDowned);
         }
 
         public void UpdatePosition()

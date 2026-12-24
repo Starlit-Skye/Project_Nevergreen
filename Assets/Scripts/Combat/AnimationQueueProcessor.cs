@@ -43,9 +43,6 @@ namespace Nevergreen.Combat
         /// <summary>combat_animation_safeguard_triggered: fired when a safeguard clears the queue.</summary>
         public event Action<SafeguardType, AnimationQueueState> OnSafeguardTriggered;
 
-        /// <summary>Fired right after EndBatch() enqueues the finished batch.</summary>
-        public event Action OnBatchEnded;
-
         /// <summary>True while any animations are queued or playing.</summary>
         public bool IsBusy => _currentStep != null || _queue.Count > 0;
 
@@ -80,19 +77,7 @@ namespace Nevergreen.Combat
                 var batchToEnqueue = _activeBatch;
                 _activeBatch = null;
                 Enqueue(batchToEnqueue);
-                OnBatchEnded?.Invoke();
             }
-        }
-
-        /// <summary>
-        /// Ends the current batch and returns it without enqueueing, so a caller
-        /// (e.g., an immediate Riposte interrupt) can merge it into the next step.
-        /// </summary>
-        public ParallelStep ExtractActiveBatch()
-        {
-            var batch = _activeBatch;
-            _activeBatch = null;
-            return batch;
         }
 
         /// <summary>

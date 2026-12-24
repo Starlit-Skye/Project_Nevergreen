@@ -619,7 +619,7 @@ namespace Nevergreen.Tests
             var trigger = iconGO.AddComponent<StatusIconTooltipTrigger>();
 
             var character = CreateCharacter("test_char", attack: 10);
-            hpBar.Initialize(character, null);
+            hpBar.Initialize(character);
 
             var bleed1 = new StatusEffectInstance(StatusType.Bleed, StatTarget.Speed, 20, 3) { damagePerTick = 4 };
             var bleed2 = new StatusEffectInstance(StatusType.Bleed, StatTarget.Speed, 30, 2) { damagePerTick = 3 };

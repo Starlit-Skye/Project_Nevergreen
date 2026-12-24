@@ -48,6 +48,11 @@ namespace Nevergreen.Combat
         private FormationManager _formationManager = new FormationManager();
         private SkillExecutor _skillExecutor = new SkillExecutor();
         private CharacterLifecycleManager _lifecycleManager = new CharacterLifecycleManager();
+        private CombatEventRecorder _eventRecorder = new CombatEventRecorder();
+        private CombatPresentationDirector _presentationDirector = new CombatPresentationDirector();
+
+        public CombatPresentationDirector PresentationDirector => _presentationDirector;
+        public CombatEventRecorder EventRecorder => _eventRecorder;
 
         private bool _isInitialized = false;
 
@@ -107,16 +112,29 @@ namespace Nevergreen.Combat
             _formationManager.enemySpacingX = enemySpacingX;
             
             _formationManager.Initialize(animationQueue);
-            _skillExecutor.Initialize(animationQueue, enemySkillBanner, this);
             _lifecycleManager.Initialize(_formationManager, animationQueue, this);
+            _presentationDirector.Initialize(
+                animationQueue,
+                _lifecycleManager.FinalizeDefeat,
+                _eventRecorder.SyncCharacterHP);
+            _eventRecorder.OnUnscopedReport += (report) => _presentationDirector.Present(report);
+            _skillExecutor.Initialize(animationQueue, enemySkillBanner, this, _eventRecorder, _presentationDirector);
 
             _skillExecutor.OnBeforeDamageCalculation += (ctx) => OnBeforeDamageCalculation?.Invoke(ctx);
             _skillExecutor.OnBeforeDamageCalculationPerTarget += (ctx, target) => OnBeforeDamageCalculationPerTarget?.Invoke(ctx, target);
             _skillExecutor.OnActionResolved += (actor, skill, ctx) => OnActionResolved?.Invoke(actor, skill, ctx);
             
             _lifecycleManager.OnCharacterDefeated += (c) => OnCharacterDefeated?.Invoke(c);
-            _lifecycleManager.OnCharacterRemoved += (c) => OnCharacterRemoved?.Invoke(c);
-            _lifecycleManager.OnCharacterSpawned += (c) => OnCharacterSpawned?.Invoke(c);
+            _lifecycleManager.OnCharacterRemoved += (c) =>
+            {
+                _eventRecorder.UnsubscribeCharacter(c);
+                OnCharacterRemoved?.Invoke(c);
+            };
+            _lifecycleManager.OnCharacterSpawned += (c) =>
+            {
+                _eventRecorder.SubscribeCharacter(c);
+                OnCharacterSpawned?.Invoke(c);
+            };
         }
 
         /// <summary>
@@ -132,10 +150,11 @@ namespace Nevergreen.Combat
             _rng = new System.Random();
             CurrentRound = 0;
 
-            // Subscribe to defeat events and inject config
+            // Subscribe to defeat and presentation recording events
             foreach (var c in _playerTeam.Concat(_enemyTeam))
             {
                 _lifecycleManager.SubscribeCharacter(c);
+                _eventRecorder.SubscribeCharacter(c);
             }
 
             // Activate traits now that BattleSystem reference is available
@@ -228,7 +247,10 @@ namespace Nevergreen.Combat
             Debug.Log($"[BattleSystem] Turn: {CurrentActor.DisplayName} (Rank {CurrentActor.rank})");
 
             // Phase 1: Apply DOT/HOT effects (bleed/blight still hurt stunned characters)
+            _eventRecorder.BeginScope($"{CurrentActor.DisplayName}:Periodic", CurrentActor);
             StatusProcessor.ProcessPeriodicEffects(CurrentActor);
+            var periodicReport = _eventRecorder.EndScope();
+            _presentationDirector.Present(periodicReport);
 
             // Wait for DOT/HOT animations to finish before proceeding
             if (animationQueue != null)
