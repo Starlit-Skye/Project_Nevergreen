@@ -107,13 +107,14 @@ namespace Nevergreen.Tests
             config.statusIcons.Add(new StatusIconMapping { statusType = StatusType.Buff, icon = sprite });
             statusIconPrefab.AddComponent<Nevergreen.UI.StatusIconTooltipTrigger>();
 
-            hpBar.Initialize(character, null);
+            hpBar.Initialize(character);
 
             var buff1 = new StatusEffectInstance(StatusType.Buff, StatTarget.Attack, 10, 2);
             var buff2 = new StatusEffectInstance(StatusType.Buff, StatTarget.Speed, 5, 2);
 
             character.AddStatus(buff1);
             character.AddStatus(buff2);
+            hpBar.Refresh();
 
             Assert.AreEqual(1, statusIconContainer.childCount, "Expected exactly 1 icon since both are Buffs.");
             var trigger = statusIconContainer.GetChild(0).GetComponent<Nevergreen.UI.StatusIconTooltipTrigger>();
@@ -126,7 +127,7 @@ namespace Nevergreen.Tests
             var sprite = Sprite.Create(new Texture2D(2, 2), new Rect(0, 0, 2, 2), Vector2.zero);
             config.statusIcons.Add(new StatusIconMapping { statusType = StatusType.Bleed, icon = sprite });
 
-            hpBar.Initialize(character, null);
+            hpBar.Initialize(character);
             
             // Container should be empty initially
             Assert.AreEqual(0, statusIconContainer.childCount);
@@ -134,6 +135,7 @@ namespace Nevergreen.Tests
             // Apply status
             var bleedStatus = new StatusEffectInstance(StatusType.Bleed, StatTarget.Attack, 10, 3);
             character.AddStatus(bleedStatus);
+            hpBar.Refresh();
 
             // HPBar should have instantiated 1 icon
             Assert.AreEqual(1, statusIconContainer.childCount);
@@ -149,11 +151,12 @@ namespace Nevergreen.Tests
             var sprite = Sprite.Create(new Texture2D(2, 2), new Rect(0, 0, 2, 2), Vector2.zero);
             config.statusIcons.Add(new StatusIconMapping { statusType = StatusType.Bleed, icon = sprite });
 
-            hpBar.Initialize(character, null);
+            hpBar.Initialize(character);
 
             // Apply two bleeds
             character.AddStatus(new StatusEffectInstance(StatusType.Bleed, StatTarget.Attack, 10, 3));
             character.AddStatus(new StatusEffectInstance(StatusType.Bleed, StatTarget.Attack, 5, 2));
+            hpBar.Refresh();
 
             // Should still only instantiate 1 icon due to grouping by type
             Assert.AreEqual(1, statusIconContainer.childCount);
@@ -165,15 +168,17 @@ namespace Nevergreen.Tests
             var sprite = Sprite.Create(new Texture2D(2, 2), new Rect(0, 0, 2, 2), Vector2.zero);
             config.statusIcons.Add(new StatusIconMapping { statusType = StatusType.Bleed, icon = sprite });
 
-            hpBar.Initialize(character, null);
+            hpBar.Initialize(character);
 
             var bleedStatus = new StatusEffectInstance(StatusType.Bleed, StatTarget.Attack, 10, 1);
             character.AddStatus(bleedStatus);
+            hpBar.Refresh();
 
             Assert.AreEqual(1, statusIconContainer.childCount);
 
             // Tick duration so it expires
             StatusProcessor.TickDurations(character, 0);
+            hpBar.Refresh();
 
         // Icon should be removed
             Assert.AreEqual(0, statusIconContainer.childCount);
@@ -188,9 +193,10 @@ namespace Nevergreen.Tests
             // Add the trigger component to the prefab before instantiation
             statusIconPrefab.AddComponent<Nevergreen.UI.StatusIconTooltipTrigger>();
 
-            hpBar.Initialize(character, null);
+            hpBar.Initialize(character);
             var bleedStatus = new StatusEffectInstance(StatusType.Bleed, StatTarget.Attack, 10, 1);
             character.AddStatus(bleedStatus);
+            hpBar.Refresh();
 
             var instIcon = statusIconContainer.GetChild(0).gameObject;
             var trigger = instIcon.GetComponent<Nevergreen.UI.StatusIconTooltipTrigger>();
@@ -241,9 +247,10 @@ namespace Nevergreen.Tests
             var onEnableMethod = typeof(Nevergreen.UI.StatusTooltipDisplay).GetMethod("OnEnable", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             onEnableMethod.Invoke(tooltipDisplay, null);
 
-            hpBar.Initialize(character, null);
+            hpBar.Initialize(character);
             var bleedStatus = new StatusEffectInstance(StatusType.Bleed, StatTarget.Attack, 10, 1);
             character.AddStatus(bleedStatus);
+            hpBar.Refresh();
 
             var trigger = statusIconContainer.GetChild(0).GetComponent<Nevergreen.UI.StatusIconTooltipTrigger>();
             
@@ -415,7 +422,7 @@ namespace Nevergreen.Tests
                 Assert.AreEqual(expectedText, tooltipText.text, $"Formatting failed for {status.type}");
             }
 
-            hpBar.Initialize(character, null);
+            hpBar.Initialize(character);
 
             // Test 1: Bleed (Aggregation by StatusType)
             character.statusEffects.Clear();

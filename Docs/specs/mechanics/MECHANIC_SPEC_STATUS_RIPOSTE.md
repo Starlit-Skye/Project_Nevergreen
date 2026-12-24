@@ -13,7 +13,7 @@ The Riposte status effect allows a character to automatically counter-attack any
 - Out of scope: Visual rendering of status icons.
 
 ## Source of Truth
-- Code: `Assets/Scripts/Combat/SkillExecutor.cs` (Riposte execution loop, animation/SFX resolution), `Assets/Scripts/Data/CharacterData.cs` (`riposteClip`, `riposteSFX`), `Assets/Scripts/Data/SkillData.cs` (`StatusType.Riposte`), `Assets/Scripts/Combat/Effects/StatusEffect.cs` (standard application rules).
+- Code: `Assets/Scripts/Combat/SkillExecutor.cs` (Riposte simulation loop), `Assets/Scripts/Combat/Presentation/CombatPresentationDirector.cs` (Riposte animation/SFX resolution & flinch interrupt choreography), `Assets/Scripts/Data/CharacterData.cs` (`riposteClip`, `riposteSFX`), `Assets/Scripts/Data/SkillData.cs` (`StatusType.Riposte`), `Assets/Scripts/Combat/Effects/StatusEffect.cs` (standard application rules).
 - Data: `Assets/Scripts/Data/SkillData.cs` (`StatusType` enum contains `Riposte`), `Assets/Scripts/Data/CharacterData.cs` (`riposteClip`, `riposteSFX`).
 
 ## Inputs
@@ -36,9 +36,10 @@ Transitions:
 
 ## Animation & Audio
 - Per-character assets: Each character defines a unique `riposteClip` (`AnimationClip`) and optional `riposteSFX` (`AudioClip`) on `CharacterData`.
-- Resolution: `SkillExecutor.ExecuteRiposteCounter` assigns `riposter.characterData.riposteClip` and `riposter.characterData.riposteSFX` onto the temporary `riposte_counter` `SkillData` before executing it (and destroys the temporary `SkillData` afterward).
+- Resolution: `SkillExecutor.ExecuteRiposteCounter` snapshots `riposter.characterData.riposteClip` and `riposter.characterData.riposteSFX` into the nested counter `SkillExecutionReport`, and `CombatPresentationDirector` builds all animation, SFX, HP tween, and log steps from that report.
+- Flinch interruption: When an animated Riposte triggers, `CombatPresentationDirector` starts the triggering attack and flinch fire-and-forget with a `CombatPresentationDirector.RiposteFlinchInterruptDelay` beat, and merges the triggering attack's UI batch into the first Riposte's parallel step so the Riposte animation interrupts the flinch cleanly without a `0.5s` UI gap.
 - Animator state contract: Each character's Animator Controller must contain a state whose name exactly matches `riposteClip.name` and returns to Idle when finished.
-- Missing clip fallback: If `riposteClip` is unassigned on the riposter's `CharacterData`, `SkillExecutor` logs a `Debug.LogWarning` and skips enqueuing the user `AnimatorStep` (no generic `"Attack"` fallback or error). Counter-attack damage, target flinch, and `riposteSFX` (if assigned) still resolve normally.
+- Missing clip fallback: If `riposteClip` is unassigned on the riposter's `CharacterData`, `CombatPresentationDirector` logs a `Debug.LogWarning` and skips enqueuing the user `AnimatorStep` (no generic `"Attack"` fallback or error). Counter-attack damage, target flinch, and `riposteSFX` (if assigned) still resolve normally.
 - Counter miss behavior: The riposte animation and `riposteSFX` still play even when the counter-attack misses; the attacker only flinches on hit.
 
 ## Determinism

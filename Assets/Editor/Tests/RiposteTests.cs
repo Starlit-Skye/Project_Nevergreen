@@ -335,7 +335,7 @@ namespace Nevergreen.Tests
             var enqueued = new List<IAnimationStep>();
             bs.animationQueue.OnAnimationEnqueued += (step, count) => enqueued.Add(step);
 
-            LogAssert.Expect(LogType.Warning, "[SkillExecutor] Target has no riposte AnimationClip assigned. Skipping riposte animation.");
+            LogAssert.Expect(LogType.Warning, "[CombatPresentationDirector] Target has no riposte AnimationClip assigned. Skipping riposte animation.");
 
             int initialAttackerHP = attacker.currentHP;
             CallExecuteSkill(bs, attacker, skill, new List<CombatCharacter> { target });

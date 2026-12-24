@@ -186,3 +186,21 @@ Target behavior (skill-applied Move/Shuffle only):
 
 ## Review (to fill in after implementation)
 - _pending_
+
+---
+
+# Task: Simulation / Presentation split (Option 3, practical path)
+Plan: see presentation_refactor_plan.md (artifact). Implemented Phases 0–6 (Phase 7 deferred per user).
+
+## Checklist
+- [x] **0. Baseline + characterization tests** (Baseline: 903/905 passed; 2 pre-existing unrelated `SettingsPanelControllerTests` failures)
+- [x] **1. Contract + recorder** (`CombatEvents.cs`, `SkillExecutionReport.cs`, `CombatEventRecorder.cs`, `ICombatPresenter.cs`)
+- [x] **2. Record alongside old path** (nested scopes in `SkillExecutor`, periodic DoT/HoT scope in `BattleSystem`)
+- [x] **3. CombatPresentationDirector for skills** (`CombatPresentationDirector.cs`, `ImmediatePresenter`; removed all Animator/ParallelStep/riposte_counter choreography from `SkillExecutor`)
+- [x] **4. Deaths + lifecycle** (director owns `Deaths Parallel` / `Finalize Deaths`; stripped `CharacterLifecycleManager` to state transitions; removed `ExtractActiveBatch` / `OnBatchEnded`; rewrote `DeathAnimationParallelTests`)
+- [x] **5. HPBar + CombatUI passive views** (`ICombatHealthBarView` / `ICombatPresentationView`; removed all character event + queue subscriptions from `HPBar` and `CombatUI` combat handlers; updated `StatusIconTests` and `DotAttackScalingTests`)
+- [x] **6. Docs + cleanup** (updated `SYSTEM_SPEC_ANIMATION_RUNTIME.md`, `MECHANIC_SPEC_STATUS_RIPOSTE.md`; added `CombatPresentationDirectorTests.cs`)
+- [ ] **7. (Optional / Deferred)** Death interrupts flinch (ready to add in `CombatPresentationDirector.ResolveFlinchInterrupter`)
+
+## Review
+- Full EditMode suite: **907 / 909 passed** (+4 new `CombatPresentationDirectorTests`, zero regressions; only the 2 pre-existing `SettingsPanelControllerTests` failures remain).

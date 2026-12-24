@@ -6,7 +6,9 @@ using Nevergreen.Data;
 namespace Nevergreen.Combat
 {
     /// <summary>
-    /// Manages the lifecycle of combat characters, including death, pile conversion, destruction, and dynamic spawning.
+    /// Manages the simulation lifecycle of combat characters: defeat finalization (Pile / Destroyed),
+    /// formation compaction on removal, and dynamic spawning.
+    /// Death animation choreography is owned by CombatPresentationDirector.
     /// </summary>
     public class CharacterLifecycleManager
     {
@@ -18,28 +20,11 @@ namespace Nevergreen.Combat
         private AnimationQueueProcessor _animationQueue;
         private BattleSystem _battleSystem; // To trigger CheckBattleEnd
 
-        private ParallelStep _pendingDeathStep;
-        private List<(CombatCharacter character, bool wasCritical)> _pendingFinalizers;
-
         public void Initialize(FormationManager formationManager, AnimationQueueProcessor animationQueue, BattleSystem battleSystem)
         {
-            if (_animationQueue != null)
-            {
-                _animationQueue.OnBatchEnded -= FlushPendingDeaths;
-                _animationQueue.OnSafeguardTriggered -= HandleSafeguardTriggered;
-            }
-
             _formationManager = formationManager;
             _animationQueue = animationQueue;
             _battleSystem = battleSystem;
-            _pendingDeathStep = null;
-            _pendingFinalizers = null;
-
-            if (_animationQueue != null)
-            {
-                _animationQueue.OnBatchEnded += FlushPendingDeaths;
-                _animationQueue.OnSafeguardTriggered += HandleSafeguardTriggered;
-            }
         }
 
         public void SubscribeCharacter(CombatCharacter character)
@@ -73,105 +58,17 @@ namespace Nevergreen.Combat
         private void HandleCharacterDefeated(CombatCharacter character, bool wasCritical)
         {
             Debug.Log($"[CharacterLifecycleManager] {character.DisplayName} has been defeated!{(wasCritical ? " (CRITICAL KILL)" : "")}");
-
-            if (_animationQueue != null && Application.isPlaying)
-            {
-                EnqueueDeathParallel(character, wasCritical);
-            }
-            else
-            {
-                FinalizeCharacterDefeat(character, wasCritical);
-            }
-
             OnCharacterDefeated?.Invoke(character);
         }
 
-        private void EnqueueDeathParallel(CombatCharacter character, bool wasCritical)
+        /// <summary>
+        /// Finalizes a defeated character's transition from Dying to Pile or Destroyed.
+        /// Invoked by CombatPresentationDirector after the death animation (or synchronously in headless mode).
+        /// </summary>
+        public void FinalizeDefeat(CombatCharacter character, bool wasCritical)
         {
-            if (_animationQueue.IsBatching)
-            {
-                if (_pendingDeathStep == null)
-                {
-                    _pendingDeathStep = new ParallelStep("Deaths Parallel");
-                    _pendingFinalizers = new List<(CombatCharacter, bool)>();
-                }
+            if (character == null) return;
 
-                AddCharacterDeathSteps(_pendingDeathStep, character);
-                _pendingFinalizers.Add((character, wasCritical));
-                return;
-            }
-
-            if (_pendingDeathStep != null && !_pendingDeathStep.HasStarted && _pendingFinalizers != null)
-            {
-                AddCharacterDeathSteps(_pendingDeathStep, character);
-                _pendingFinalizers.Add((character, wasCritical));
-                return;
-            }
-
-            _pendingDeathStep = new ParallelStep("Deaths Parallel");
-            _pendingFinalizers = new List<(CombatCharacter, bool)>();
-
-            AddCharacterDeathSteps(_pendingDeathStep, character);
-            _pendingFinalizers.Add((character, wasCritical));
-
-            var finalizers = _pendingFinalizers;
-            _animationQueue.Enqueue(_pendingDeathStep);
-            _animationQueue.Enqueue(new ActionStep("Finalize Deaths", () =>
-            {
-                foreach (var (c, crit) in finalizers)
-                {
-                    FinalizeCharacterDefeat(c, crit);
-                }
-            }));
-        }
-
-        private void AddCharacterDeathSteps(ParallelStep deathParallel, CombatCharacter character)
-        {
-            if (character.animator != null)
-            {
-                deathParallel.AddStep(new AnimatorStep($"{character.DisplayName} Die", character.animator, "Die", 1.5f));
-            }
-
-            if (character.characterData != null && character.characterData.deathSFX != null)
-            {
-                deathParallel.AddStep(new PlaySoundStep(character.characterData.deathSFX));
-            }
-        }
-
-        private void FlushPendingDeaths()
-        {
-            if (_pendingDeathStep == null && _pendingFinalizers == null) return;
-
-            var deathStep = _pendingDeathStep;
-            var finalizers = _pendingFinalizers;
-            _pendingDeathStep = null;
-            _pendingFinalizers = null;
-
-            if (deathStep != null && deathStep.HasSteps)
-            {
-                _animationQueue.Enqueue(deathStep);
-            }
-
-            if (finalizers != null && finalizers.Count > 0)
-            {
-                _animationQueue.Enqueue(new ActionStep("Finalize Deaths", () =>
-                {
-                    foreach (var (c, crit) in finalizers)
-                    {
-                        FinalizeCharacterDefeat(c, crit);
-                    }
-                }));
-            }
-        }
-
-        private void HandleSafeguardTriggered(SafeguardType type, AnimationQueueState state)
-        {
-            _pendingDeathStep = null;
-            _pendingFinalizers = null;
-        }
-
-        private void FinalizeCharacterDefeat(CombatCharacter character, bool wasCritical)
-        {
             bool canFormPile = character.characterData != null && character.characterData.leavesPileOnDeath;
             string displayName = character.DisplayName;
 
@@ -187,7 +84,7 @@ namespace Nevergreen.Combat
 
                 character.state = LifeState.Pile;
                 character.currentHP = character.GetEffectiveStats().maxHP / 2;
-                
+
                 int defaultDuration = 4;
                 var config = GameDatabase.Instance != null ? GameDatabase.Instance.CombatConfig : null;
                 if (config != null)
