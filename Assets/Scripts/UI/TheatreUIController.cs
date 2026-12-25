@@ -9,12 +9,19 @@ namespace Nevergreen.UI
 {
     /// <summary>
     /// UI Controller for the Theatre Room interface.
-    /// Manages the repair button text using configuration from GlobalConfig.
+    /// Manages skill unlocking with per-room escalating Scrap costs.
     /// </summary>
     public class TheatreUIController : MonoBehaviour
     {
         [Tooltip("The TextMeshPro text component attached to the Theatre Room repair button.")]
         public GameObject fixProjectorButton;
+
+        [Header("Cost")]
+        [Tooltip("Initial cost in Scraps to unlock a Marionette's skill in this room.")]
+        public int baseUnlockCost = 30;
+
+        [Tooltip("Additional Scraps added to the cost after each unlock in the current room.")]
+        public int costIncreasePerUnlock = 25;
 
         [Header("Skill Selection")]
         public Button[] marionetteButtons = new Button[4];
@@ -27,6 +34,7 @@ namespace Nevergreen.UI
         [Header("Leave")]
         public Button leaveButton;
 
+        private int _currentCost;
         private PartyMemberInfo _selectedMarionette;
         private SkillData _selectedSkill;
         private List<GameObject> _spawnedSkillItems = new List<GameObject>();
@@ -34,6 +42,14 @@ namespace Nevergreen.UI
         private void Start()
         {
             UpdateDisplay();
+            if (fixProjectorButton.transform.childCount > 0)
+            {
+                var textComp = fixProjectorButton.transform.GetChild(0).GetComponent<TextMeshProUGUI>();
+                if (textComp != null)
+                {
+                    textComp.text = $"Spend {baseUnlockCost} Scraps, unlock a Marionette's skill.";
+                }
+            }
         }
 
         private void OnEnable()
@@ -54,6 +70,7 @@ namespace Nevergreen.UI
             {
                 leaveButton.onClick.AddListener(OnLeaveClicked);
             }
+            _currentCost = baseUnlockCost;
             UpdateDisplay();
         }
 
@@ -82,30 +99,25 @@ namespace Nevergreen.UI
         /// </summary>
         public void OnRepairButtonClicked()
         {
-            int cost = (GameDatabase.Instance != null && GameDatabase.Instance.GlobalConfig != null)
-                ? GameDatabase.Instance.GlobalConfig.theatreRoomProjectorRepairCost
-                : 0;
+            if (!HasAnyLockedSkill()) return;
 
-            if (RunSessionManager.TrySpendScraps(cost))
+            if (RunSessionManager.TrySpendScraps(_currentCost))
             {
-                UpdateDisplay();
                 if (skillSelectionPanel != null)
                 {
                     skillSelectionPanel.SetActive(true);
                     InitializeMarionetteButtons();
                 }
+                UpdateDisplay();
             }
         }
 
         /// <summary>
-        /// Updates the button text using the repair cost from GlobalConfig.
+        /// Updates the button text and interactability using the current room's unlock cost.
         /// </summary>
         public void UpdateDisplay()
         {
-            int cost = (GameDatabase.Instance != null && GameDatabase.Instance.GlobalConfig != null)
-                ? GameDatabase.Instance.GlobalConfig.theatreRoomProjectorRepairCost
-                : 0;
-            UpdateDisplay(cost);
+            UpdateDisplay(_currentCost);
         }
 
         /// <summary>
@@ -119,7 +131,8 @@ namespace Nevergreen.UI
                 var button = fixProjectorButton.GetComponent<Button>();
                 if (button != null)
                 {
-                    button.interactable = RunSessionManager.Scraps >= cost;
+                    bool panelOpen = skillSelectionPanel != null && skillSelectionPanel.activeSelf;
+                    button.interactable = !panelOpen && RunSessionManager.Scraps >= cost && HasAnyLockedSkill();
                 }
 
                 if (fixProjectorButton.transform.childCount > 0)
@@ -131,6 +144,28 @@ namespace Nevergreen.UI
                     }
                 }
             }
+        }
+
+        private bool HasAnyLockedSkill()
+        {
+            var party = RunSessionManager.CurrentParty;
+            if (party == null) return false;
+
+            foreach (var member in party)
+            {
+                if (member == null || member.character == null || member.character.totalSkillPool == null) continue;
+
+                foreach (var skill in member.character.totalSkillPool)
+                {
+                    if (skill == null) continue;
+                    if (member.unlockedSkills == null || !member.unlockedSkills.Contains(skill))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private void InitializeMarionetteButtons()
@@ -228,7 +263,11 @@ namespace Nevergreen.UI
         {
             foreach (var item in _spawnedSkillItems)
             {
-                if (item != null) Destroy(item);
+                if (item != null)
+                {
+                    if (Application.isPlaying) Destroy(item);
+                    else DestroyImmediate(item);
+                }
             }
             _spawnedSkillItems.Clear();
         }
@@ -284,7 +323,19 @@ namespace Nevergreen.UI
                 _selectedMarionette.unlockedSkills.Add(_selectedSkill);
             }
 
-            CompleteTheatreRoom();
+            _currentCost += costIncreasePerUnlock;
+
+            _selectedMarionette = null;
+            _selectedSkill = null;
+            ClearSkills();
+            if (confirmButton != null) confirmButton.interactable = false;
+
+            if (skillSelectionPanel != null)
+            {
+                skillSelectionPanel.SetActive(false);
+            }
+
+            UpdateDisplay();
         }
 
         private void OnLeaveClicked()

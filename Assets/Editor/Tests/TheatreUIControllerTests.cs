@@ -18,20 +18,16 @@ namespace Nevergreen.Tests
         private GameObject _buttonGo;
         private GameObject _textGo;
         private TextMeshProUGUI _textMesh;
-        private GlobalConfig _globalConfig;
-        private GameDatabase _gameDatabase;
 
         [SetUp]
         public void Setup()
         {
-            _globalConfig = ScriptableObject.CreateInstance<GlobalConfig>();
-            _globalConfig.theatreRoomProjectorRepairCost = 75;
-
-            _gameDatabase = GameDatabase.CreateForTesting(globalCfg: _globalConfig);
-            GameDatabase.SetInstanceForTesting(_gameDatabase);
+            RunSessionManager.Clear();
 
             _controllerGo = new GameObject("TheatreUIController");
             _controller = _controllerGo.AddComponent<TheatreUIController>();
+            _controller.baseUnlockCost = 75;
+            _controller.costIncreasePerUnlock = 25;
 
             _buttonGo = new GameObject("FixProjectorButton");
             _buttonGo.AddComponent<Button>();
@@ -42,8 +38,10 @@ namespace Nevergreen.Tests
             _controller.fixProjectorButton = _buttonGo;
             
             _controller.skillSelectionPanel = new GameObject("SkillSelectionPanel");
+            _controller.skillSelectionPanel.SetActive(false);
             _controller.skillsContainer = new GameObject("SkillsContainer").transform;
             _controller.confirmButton = new GameObject("ConfirmButton").AddComponent<Button>();
+            _controller.leaveButton = new GameObject("LeaveButton").AddComponent<Button>();
             
             _controller.marionetteButtons = new Button[4];
             _controller.marionetteButtonTexts = new TextMeshProUGUI[4];
@@ -65,36 +63,47 @@ namespace Nevergreen.Tests
             labelGo.AddComponent<TextMeshProUGUI>();
             _controller.skillListItemPrefab = skillItemPrefabGo;
 
-            // Invoke OnEnable via reflection to ensure listeners are hooked up in EditMode
-            var onEnableMethod = typeof(TheatreUIController).GetMethod("OnEnable", BindingFlags.NonPublic | BindingFlags.Instance);
-            onEnableMethod?.Invoke(_controller, null);
+            // Invoke OnEnable via reflection to ensure listeners are hooked up and _currentCost is initialized
+            InvokeLifecycle("OnEnable");
+        }
+
+        private void InvokeLifecycle(string methodName)
+        {
+            var method = typeof(TheatreUIController).GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Instance);
+            method?.Invoke(_controller, null);
+        }
+
+        private PartyMemberInfo AddMemberWithLockedSkills(params string[] skillIds)
+        {
+            var character = ScriptableObject.CreateInstance<CharacterData>();
+            character.displayName = "TestMarionette";
+            character.totalSkillPool = new List<SkillData>();
+            foreach (var id in skillIds)
+            {
+                var skill = ScriptableObject.CreateInstance<SkillData>();
+                skill.skillId = id;
+                skill.displayName = id;
+                character.totalSkillPool.Add(skill);
+            }
+
+            var member = new PartyMemberInfo { character = character };
+            RunSessionManager.CurrentParty.Add(member);
+            return member;
         }
 
         [TearDown]
         public void TearDown()
         {
-            GameDatabase.SetInstanceForTesting(null);
+            RunSessionManager.Clear();
 
             if (_controllerGo != null)
                 Object.DestroyImmediate(_controllerGo);
             if (_buttonGo != null)
                 Object.DestroyImmediate(_buttonGo);
-            if (_gameDatabase != null)
-                Object.DestroyImmediate(_gameDatabase);
-            if (_globalConfig != null)
-                Object.DestroyImmediate(_globalConfig);
         }
 
         [Test]
-        public void GlobalConfig_TheatreRoomProjectorRepairCost_DefaultIs50()
-        {
-            var config = ScriptableObject.CreateInstance<GlobalConfig>();
-            Assert.AreEqual(50, config.theatreRoomProjectorRepairCost);
-            Object.DestroyImmediate(config);
-        }
-
-        [Test]
-        public void UpdateDisplay_SetsButtonTextUsingGlobalConfig()
+        public void OnEnable_SetsButtonTextUsingBaseUnlockCost()
         {
             _controller.UpdateDisplay();
             Assert.AreEqual("Spend 75 Scraps, unlock a Marionette's skill.", _textMesh.text);
@@ -115,10 +124,10 @@ namespace Nevergreen.Tests
         }
 
         [Test]
-        public void UpdateDisplay_EnoughScraps_ButtonIsInteractable()
+        public void UpdateDisplay_EnoughScrapsAndLockedSkill_ButtonIsInteractable()
         {
-            RunSessionManager.Clear();
             RunSessionManager.GrantScraps(100);
+            AddMemberWithLockedSkills("skill_1");
             _controller.UpdateDisplay(75);
             Assert.IsTrue(_buttonGo.GetComponent<Button>().interactable);
         }
@@ -126,8 +135,19 @@ namespace Nevergreen.Tests
         [Test]
         public void UpdateDisplay_NotEnoughScraps_ButtonIsNotInteractable()
         {
-            RunSessionManager.Clear();
             RunSessionManager.GrantScraps(50);
+            AddMemberWithLockedSkills("skill_1");
+            _controller.UpdateDisplay(75);
+            Assert.IsFalse(_buttonGo.GetComponent<Button>().interactable);
+        }
+
+        [Test]
+        public void UpdateDisplay_NoLockedSkillsRemaining_ButtonIsNotInteractable()
+        {
+            RunSessionManager.GrantScraps(500);
+            var member = AddMemberWithLockedSkills("skill_1");
+            member.unlockedSkills.Add(member.character.totalSkillPool[0]);
+
             _controller.UpdateDisplay(75);
             Assert.IsFalse(_buttonGo.GetComponent<Button>().interactable);
         }
@@ -135,8 +155,8 @@ namespace Nevergreen.Tests
         [Test]
         public void OnRepairButtonClicked_SpendsScraps()
         {
-            RunSessionManager.Clear();
             RunSessionManager.GrantScraps(100);
+            AddMemberWithLockedSkills("skill_1");
             
             _controller.OnRepairButtonClicked();
 
@@ -146,20 +166,19 @@ namespace Nevergreen.Tests
         [Test]
         public void ButtonClick_InvokesRepairAndSpendsScraps()
         {
-            RunSessionManager.Clear();
             RunSessionManager.GrantScraps(100);
+            AddMemberWithLockedSkills("skill_1");
 
-            // Update display so the button becomes interactable again
+            // Update display so the button becomes interactable
             _controller.UpdateDisplay();
 
             // Invoke the button's onClick event
             var button = _buttonGo.GetComponent<Button>();
-            if (button.interactable)
-            {
-                button.onClick.Invoke();
-            }
+            Assert.IsTrue(button.interactable);
+            button.onClick.Invoke();
 
             Assert.AreEqual(25, RunSessionManager.Scraps);
+            Assert.IsFalse(button.interactable); // Disabled while skillSelectionPanel is open
         }
 
         [Test]
@@ -173,11 +192,14 @@ namespace Nevergreen.Tests
         [Test]
         public void OnRepairButtonClicked_ShowsSkillSelectionPanelAndPopulatesMarionettes()
         {
-            RunSessionManager.Clear();
             RunSessionManager.GrantScraps(100);
+
+            var skill = ScriptableObject.CreateInstance<SkillData>();
+            skill.skillId = "skill_1";
 
             var character1 = ScriptableObject.CreateInstance<CharacterData>();
             character1.displayName = "TestMarionette1";
+            character1.totalSkillPool = new List<SkillData> { skill };
             var character2 = ScriptableObject.CreateInstance<CharacterData>();
             character2.displayName = "TestMarionette2";
 
@@ -272,31 +294,109 @@ namespace Nevergreen.Tests
         }
 
         [Test]
-        public void OnConfirmClicked_AddsSkillToUnlockedSkillsAndCompletesRoom()
+        public void OnConfirmClicked_UnlocksSkillIncreasesCostAndKeepsRoomOpen()
         {
-            RunSessionManager.Clear();
-            RunSessionManager.GrantScraps(100);
+            RunSessionManager.GrantScraps(300);
+            var member = AddMemberWithLockedSkills("skill_1", "skill_2", "skill_3");
+            var skill1 = member.character.totalSkillPool[0];
+            var skill2 = member.character.totalSkillPool[1];
 
-            var skill1 = ScriptableObject.CreateInstance<SkillData>();
-            skill1.skillId = "skill_1";
-            var character = ScriptableObject.CreateInstance<CharacterData>();
-            character.totalSkillPool = new List<SkillData> { skill1 };
-            var member = new PartyMemberInfo { character = character };
-            RunSessionManager.CurrentParty.Add(member);
-
+            // First unlock (costs 75)
             _controller.OnRepairButtonClicked();
             _controller.marionetteButtons[0].onClick.Invoke();
-            
-            var item1 = _controller.skillsContainer.GetChild(0).gameObject;
-            item1.GetComponent<Button>().onClick.Invoke(); // Select skill
-            
-            _controller.confirmButton.onClick.Invoke(); // Confirm
+            _controller.skillsContainer.GetChild(0).GetComponent<Button>().onClick.Invoke();
+            _controller.confirmButton.onClick.Invoke();
 
             Assert.IsTrue(member.unlockedSkills.Contains(skill1));
             Assert.IsFalse(member.equippedSkills.Contains(skill1));
             Assert.IsFalse(_controller.skillSelectionPanel.activeSelf);
-            Assert.IsFalse(_controller.gameObject.activeSelf);
+            Assert.IsTrue(_controller.gameObject.activeSelf);
+            Assert.IsFalse(RunSessionManager.RoomCompleted);
+            Assert.AreEqual(225, RunSessionManager.Scraps);
+            Assert.AreEqual("Spend 100 Scraps, unlock a Marionette's skill.", _textMesh.text);
+            Assert.IsTrue(_buttonGo.GetComponent<Button>().interactable);
+
+            // Second unlock (costs 100)
+            _controller.OnRepairButtonClicked();
+            _controller.marionetteButtons[0].onClick.Invoke();
+            _controller.skillsContainer.GetChild(1).GetComponent<Button>().onClick.Invoke();
+            _controller.confirmButton.onClick.Invoke();
+
+            Assert.IsTrue(member.unlockedSkills.Contains(skill2));
+            Assert.AreEqual(125, RunSessionManager.Scraps);
+            Assert.AreEqual("Spend 125 Scraps, unlock a Marionette's skill.", _textMesh.text);
+            Assert.IsTrue(_buttonGo.GetComponent<Button>().interactable);
+        }
+
+        [Test]
+        public void OnConfirmClicked_DisablesButtonWhenScrapsInsufficientForNextCost()
+        {
+            RunSessionManager.GrantScraps(150);
+            AddMemberWithLockedSkills("skill_1", "skill_2");
+
+            // First unlock costs 75 -> 75 scraps left, next unlock costs 100
+            _controller.OnRepairButtonClicked();
+            _controller.marionetteButtons[0].onClick.Invoke();
+            _controller.skillsContainer.GetChild(0).GetComponent<Button>().onClick.Invoke();
+            _controller.confirmButton.onClick.Invoke();
+
+            Assert.AreEqual(75, RunSessionManager.Scraps);
+            Assert.AreEqual("Spend 100 Scraps, unlock a Marionette's skill.", _textMesh.text);
+            Assert.IsFalse(_buttonGo.GetComponent<Button>().interactable);
+        }
+
+        [Test]
+        public void OnConfirmClicked_DisablesButtonWhenAllSkillsUnlocked()
+        {
+            RunSessionManager.GrantScraps(500);
+            AddMemberWithLockedSkills("skill_1");
+
+            _controller.OnRepairButtonClicked();
+            _controller.marionetteButtons[0].onClick.Invoke();
+            _controller.skillsContainer.GetChild(0).GetComponent<Button>().onClick.Invoke();
+            _controller.confirmButton.onClick.Invoke();
+
+            Assert.IsFalse(_buttonGo.GetComponent<Button>().interactable);
+        }
+
+        [Test]
+        public void ReEnablingController_ResetsCostToBase()
+        {
+            RunSessionManager.GrantScraps(300);
+            AddMemberWithLockedSkills("skill_1", "skill_2");
+
+            _controller.OnRepairButtonClicked();
+            _controller.marionetteButtons[0].onClick.Invoke();
+            _controller.skillsContainer.GetChild(0).GetComponent<Button>().onClick.Invoke();
+            _controller.confirmButton.onClick.Invoke();
+
+            Assert.AreEqual("Spend 100 Scraps, unlock a Marionette's skill.", _textMesh.text);
+
+            // Simulate leaving and entering a new Theatre room
+            InvokeLifecycle("OnDisable");
+            InvokeLifecycle("OnEnable");
+
+            Assert.AreEqual("Spend 75 Scraps, unlock a Marionette's skill.", _textMesh.text);
+        }
+
+        [Test]
+        public void LeaveButton_CompletesRoomAfterUnlockingSkills()
+        {
+            RunSessionManager.GrantScraps(200);
+            var member = AddMemberWithLockedSkills("skill_1", "skill_2");
+
+            _controller.OnRepairButtonClicked();
+            _controller.marionetteButtons[0].onClick.Invoke();
+            _controller.skillsContainer.GetChild(0).GetComponent<Button>().onClick.Invoke();
+            _controller.confirmButton.onClick.Invoke();
+
+            Assert.IsFalse(RunSessionManager.RoomCompleted);
+
+            _controller.leaveButton.onClick.Invoke();
+
             Assert.IsTrue(RunSessionManager.RoomCompleted);
+            Assert.IsFalse(_controller.gameObject.activeSelf);
+            Assert.AreEqual(1, member.unlockedSkills.Count);
         }
     }
 }
