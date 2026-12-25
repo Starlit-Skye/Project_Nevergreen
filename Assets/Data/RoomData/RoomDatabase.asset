@@ -61,7 +61,7 @@ MonoBehaviour:
       data:
         baseWeight: 0
         weightPerRoom: 0.33
-        maxWeight: 2
+        maxWeight: 3
     - rid: 7076122180511334477
       type: {class: ProgressionScaledRule, ns: Nevergreen.Data, asm: Assembly-CSharp}
       data:
