@@ -22,5 +22,5 @@ MonoBehaviour:
   bleedResist: 20
   blightResist: 20
   stunResist: 40
-  debuffResist: 60
+  debuffResist: 20
   moveResist: 30

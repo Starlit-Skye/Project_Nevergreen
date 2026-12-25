@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: DOOM
   description: Deal damage to all enemies, apply Speed debuff
   modifier:
-    damagePercent: 1.5
+    damagePercent: 0.7
     healPercent: 0
     accuracyMod: 0
     criticalMod: 0
@@ -35,6 +35,7 @@ MonoBehaviour:
   hitCount: 1
   maxUsesPerBattle: -1
   sfx: {fileID: 0}
+  animationClip: {fileID: 0}
   references:
     version: 2
     RefIds:

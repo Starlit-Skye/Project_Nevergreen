@@ -23,7 +23,7 @@ MonoBehaviour:
   effects:
   - rid: 4415245626395590670
   - rid: 4415245626395590671
-  useRanks: 0200000003000000
+  useRanks: 020000000300000004000000
   targetRanks: 010000000200000003000000
   targetScope: 2
   maxTargets: 1
@@ -35,6 +35,7 @@ MonoBehaviour:
   hitCount: 1
   maxUsesPerBattle: -1
   sfx: {fileID: 0}
+  animationClip: {fileID: 0}
   references:
     version: 2
     RefIds:

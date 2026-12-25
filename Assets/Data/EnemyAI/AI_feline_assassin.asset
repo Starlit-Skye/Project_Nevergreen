@@ -18,21 +18,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 4415245671264419915
-      type: {class: RuleBasedBehavior, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
-      data:
-        skillToUse: {fileID: 11400000, guid: e6522af4c0450b24f947dfa86678da50, type: 2}
-        targeting:
-          rid: 4415245671264419919
-        conditions:
-        - rid: 4415245671264419920
-    - rid: 4415245671264419919
-      type: {class: StatusPrioritizedTargeting, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
-      data:
-        statusType: 4
-        strict: 1
-        sortingStrategy: 0
-    - rid: 4415245671264419920
+    - rid: 3256086606306869334
       type: {class: HasStatusCondition, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
       data:
         target: 1
@@ -40,6 +26,20 @@ MonoBehaviour:
         stat: 5
         amplitudeComparison: 4
         targetAmplitude: 1
+    - rid: 4415245671264419915
+      type: {class: RuleBasedBehavior, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
+      data:
+        skillToUse: {fileID: 11400000, guid: e6522af4c0450b24f947dfa86678da50, type: 2}
+        targeting:
+          rid: 4415245671264419919
+        conditions:
+        - rid: 3256086606306869334
+    - rid: 4415245671264419919
+      type: {class: StatusPrioritizedTargeting, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
+      data:
+        statusType: 4
+        strict: 1
+        sortingStrategy: 0
     - rid: 4415245671264419922
       type: {class: RandomSkillBehavior, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
       data:

@@ -16,6 +16,10 @@ MonoBehaviour:
   displayName: Jetpack Menace
   characterPrefab: {fileID: 5239835786447253822, guid: e6857650b32254c4dafdb39dfb54abab, type: 3}
   teamType: 1
+  takeDamageClip: {fileID: 0}
+  moveForwardClip: {fileID: 0}
+  moveBackwardClip: {fileID: 0}
+  riposteClip: {fileID: 0}
   actionsPerRound: 1
   statPerLevel:
   - {fileID: 11400000, guid: 0ee48db89e8fa284196951fd74314f4f, type: 2}
@@ -26,5 +30,6 @@ MonoBehaviour:
   size: 1
   leavesPileOnDeath: 1
   defaultAIProfile: {fileID: 11400000, guid: a240646757d3a1f48998dbcb6aed6234, type: 2}
+  riposteSFX: {fileID: 0}
   deathSFX: {fileID: 0}
   bossMusicOverride: {fileID: 0}

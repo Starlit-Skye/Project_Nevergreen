@@ -16,14 +16,14 @@ MonoBehaviour:
   displayName: Afterburner
   description: Deal damage to all target and Move self back 2.
   modifier:
-    damagePercent: 0.2
+    damagePercent: 0.3
     healPercent: 0
     accuracyMod: -5
     criticalMod: 0
   effects:
   - rid: 4415245626395590670
   - rid: 4415245626395590672
-  useRanks: 0100000002000000
+  useRanks: 01000000020000000300000004000000
   targetRanks: 01000000
   targetScope: 2
   maxTargets: 4
