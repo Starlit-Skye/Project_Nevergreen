@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SBD_scrap_heap_mech
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.StatBlockData
   attack: 11
-  accuracy: 65
+  accuracy: 85
   critChance: 0
   maxHP: 63
   defense: 30
