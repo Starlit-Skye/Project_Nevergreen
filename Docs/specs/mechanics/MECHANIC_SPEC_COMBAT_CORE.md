@@ -163,6 +163,7 @@ is subtracted from the source's application chance when resolving status effects
   the Pile expires/is destroyed.
 - If a character is stunned, it skips its turn.
 - Stun does not stack: if Stun is applied to a character that already has an active Stun, the new application is completely ignored (no new instance, no duration refresh/extension, no event fired).
+- Riposte does not stack: if Riposte is applied to a character that already has Riposte, the previous instance is replaced by the newest `RiposteStatusInstance`, resetting duration (not adding) and updating amplitude and source to the new application's values.
 - After stun expires, target receives a `Buff` status effect targeting `StunResist` (`+300%`,
   1-turn duration). Buff/Debuff statuses use the `StatTarget` enum to specify which stat they
   modify, applied as additive percentage multipliers of the base stat.

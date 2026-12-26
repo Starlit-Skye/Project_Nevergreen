@@ -213,7 +213,7 @@ namespace Nevergreen.Tests
                 bs.EventRecorder.SyncCharacterHP,
                 deferDeathFinalization: true);
 
-            riposter.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            riposter.AddStatus(new RiposteStatusInstance(100, 3));
 
             var aoeSkill = CombatTestHelper.CreateDamageSkill(1.0f);
             aoeSkill.guaranteedHit = true;
@@ -248,7 +248,7 @@ namespace Nevergreen.Tests
             target.characterData.riposteClip = riposteClip;
 
             bs.StartBattle(new List<CombatCharacter> { target }, new List<CombatCharacter> { attacker });
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
 
             var multiHitStun = CombatTestHelper.CreateDamageSkill(0.5f);
             multiHitStun.guaranteedHit = true;

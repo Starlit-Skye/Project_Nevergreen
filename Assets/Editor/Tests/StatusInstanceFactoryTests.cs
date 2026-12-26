@@ -107,6 +107,16 @@ namespace Nevergreen.Tests
         }
 
         [Test]
+        public void Create_Riposte_CreatesRiposteInstance()
+        {
+            var instance = StatusInstanceFactory.Create(_context, StatusType.Riposte, StatTarget.Speed, 85, 3, AmplitudeType.Default);
+            Assert.IsInstanceOf<RiposteStatusInstance>(instance);
+            Assert.AreEqual(85, instance.amplitude);
+            Assert.AreEqual(3, instance.remainingDuration);
+            Assert.AreEqual(_caster, instance.Source);
+        }
+
+        [Test]
         public void Create_Default_CreatesBaseInstance()
         {
             var instance = StatusInstanceFactory.Create(_context, StatusType.Buff, StatTarget.Attack, 10, 3, AmplitudeType.Flat);

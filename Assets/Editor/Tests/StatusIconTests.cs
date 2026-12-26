@@ -464,7 +464,7 @@ namespace Nevergreen.Tests
 
             // Test 5: Riposte (No aggregation, static string)
             character.statusEffects.Clear();
-            var riposte = new StatusEffectInstance(StatusType.Riposte, StatTarget.Speed, 50, 3);
+            var riposte = new RiposteStatusInstance(50, 3);
             character.AddStatus(riposte);
             TestFormat(riposte, "Counter when attacked for 3 turns");
 

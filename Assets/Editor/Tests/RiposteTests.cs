@@ -64,7 +64,7 @@ namespace Nevergreen.Tests
             var bs = MakeBattleSystem();
             
             // Add Riposte to target (100% amplitude)
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
 
             var skill = CombatTestHelper.CreateDamageSkill(1.0f);
             skill.guaranteedHit = true;
@@ -86,7 +86,7 @@ namespace Nevergreen.Tests
         {
             var bs = MakeBattleSystem();
             
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
             
             // Apply stun
             target.AddStatus(new StatusEffectInstance(StatusType.Stun, 1, 1));
@@ -108,7 +108,7 @@ namespace Nevergreen.Tests
         {
             var bs = MakeBattleSystem();
             
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
             
             // Create a skill that deals damage AND applies stun with 100% chance
             var skill = CombatTestHelper.CreateDamageSkill(1.0f);
@@ -140,7 +140,7 @@ namespace Nevergreen.Tests
             attacker.baseStats.dodge = 95;
             target.baseStats.accuracy = 0;
             
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
 
             var skill = CombatTestHelper.CreateDamageSkill(1.0f);
             skill.guaranteedHit = true;
@@ -160,8 +160,8 @@ namespace Nevergreen.Tests
             var bs = MakeBattleSystem();
             
             // Both have riposte
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
-            attacker.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
+            attacker.AddStatus(new RiposteStatusInstance(100, 3));
 
             var skill = CombatTestHelper.CreateDamageSkill(1.0f);
             skill.guaranteedHit = true;
@@ -189,7 +189,7 @@ namespace Nevergreen.Tests
             guardian.AddStatus(new GuardStatusInstance(guardian, target, 3));
             
             // guardian has riposte
-            guardian.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            guardian.AddStatus(new RiposteStatusInstance(100, 3));
             // target does not have riposte
 
             var skill = CombatTestHelper.CreateDamageSkill(1.0f);
@@ -214,7 +214,7 @@ namespace Nevergreen.Tests
         {
             var bs = MakeBattleSystem();
             
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
 
             // Create a skill that deals lethal damage
             var skill = CombatTestHelper.CreateDamageSkill(10.0f); // 10x multiplier
@@ -263,7 +263,7 @@ namespace Nevergreen.Tests
             target.characterData.riposteClip = riposteClip;
             target.characterData.riposteSFX = riposteSfx;
 
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
 
             var skill = CombatTestHelper.CreateDamageSkill(1.0f);
             skill.guaranteedHit = true;
@@ -325,7 +325,7 @@ namespace Nevergreen.Tests
 
             target.characterData.riposteClip = null;
             target.characterData.riposteSFX = null;
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
 
             var skill = CombatTestHelper.CreateDamageSkill(1.0f);
             skill.guaranteedHit = true;
@@ -370,7 +370,7 @@ namespace Nevergreen.Tests
             // Force counter-attack to miss
             attacker.baseStats.dodge = 95;
             target.baseStats.accuracy = 0;
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
 
             var skill = CombatTestHelper.CreateDamageSkill(1.0f);
             skill.guaranteedHit = true;
@@ -415,8 +415,8 @@ namespace Nevergreen.Tests
             target.characterData.riposteClip = targetClip;
             guardian.characterData.riposteClip = guardianClip;
 
-            target.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
-            guardian.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
+            guardian.AddStatus(new RiposteStatusInstance(100, 3));
 
             var aoeSkill = CombatTestHelper.CreateDamageSkill(0.5f);
             aoeSkill.guaranteedHit = true;
@@ -447,6 +447,183 @@ namespace Nevergreen.Tests
             Object.DestroyImmediate(guardianClip);
             Object.DestroyImmediate(aoeSkill.animationClip);
             Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void Riposte_Reapply_DoesNotAddSecondInstance()
+        {
+            int statsChangedCount = 0;
+            target.OnStatsChanged += _ => statsChangedCount++;
+
+            var first = new RiposteStatusInstance(50, 3) { Source = target };
+            var second = new RiposteStatusInstance(120, 2) { Source = guardian };
+
+            Assert.IsTrue(target.AddStatus(first));
+            Assert.IsTrue(target.AddStatus(second));
+
+            var ripostes = target.statusEffects.Where(s => s.type == StatusType.Riposte && !s.IsExpired).ToList();
+            Assert.AreEqual(1, ripostes.Count, "Re-applying Riposte must not add a second instance.");
+            Assert.AreSame(second, ripostes[0], "Newest Riposte instance should replace the previous one.");
+            Assert.AreEqual(2, ripostes[0].remainingDuration, "Duration should be reset to the new application's duration.");
+            Assert.AreEqual(120, ripostes[0].amplitude, "Amplitude should be updated to the new application's value.");
+            Assert.AreSame(guardian, ripostes[0].Source, "Source should be updated to the new application's source.");
+            Assert.GreaterOrEqual(statsChangedCount, 2, "OnStatsChanged should fire on replacement so UI/tooltips update.");
+        }
+
+        [Test]
+        public void Riposte_Reapply_ResetsDurationNotAdds()
+        {
+            target.AddStatus(new RiposteStatusInstance(100, 2));
+
+            // Tick 1 turn: remaining becomes 1
+            StatusProcessor.TickDurations(target, config.stunRecoveryResistBonus);
+            Assert.AreEqual(1, target.statusEffects.First(s => s.type == StatusType.Riposte).remainingDuration);
+
+            // Re-apply with duration 2 -> resets to 2 (not 1 + 2 = 3, and not 2 + 2 = 4)
+            target.AddStatus(new RiposteStatusInstance(100, 2));
+            Assert.AreEqual(1, target.statusEffects.Count(s => s.type == StatusType.Riposte));
+            Assert.AreEqual(2, target.statusEffects.First(s => s.type == StatusType.Riposte).remainingDuration, "Duration must reset to 2, not stack or add.");
+
+            // Re-apply with shorter duration 1 -> overwrites longer remaining duration 2
+            target.AddStatus(new RiposteStatusInstance(100, 1));
+            Assert.AreEqual(1, target.statusEffects.Count(s => s.type == StatusType.Riposte));
+            Assert.AreEqual(1, target.statusEffects.First(s => s.type == StatusType.Riposte).remainingDuration, "A shorter new duration must still reset/overwrite remaining duration.");
+        }
+
+        [Test]
+        public void Riposte_Reapply_CounterAttackFiresOnce()
+        {
+            var bs = MakeBattleSystem();
+            AttachAnimator(attacker);
+            AttachAnimator(target);
+
+            var riposteClip = new AnimationClip { name = "Target_Riposte_Once" };
+            target.characterData.riposteClip = riposteClip;
+
+            // Make damage deterministic-bounded and ensure high HP
+            attacker.baseStats.maxHP = 500;
+            attacker.currentHP = 500;
+
+            target.AddStatus(new RiposteStatusInstance(50, 2));
+            target.AddStatus(new RiposteStatusInstance(100, 3));
+
+            var enqueued = new List<IAnimationStep>();
+            bs.animationQueue.OnAnimationEnqueued += (step, count) => enqueued.Add(step);
+
+            var skill = CombatTestHelper.CreateDamageSkill(1.0f);
+            skill.guaranteedHit = true;
+            skill.animationClip = new AnimationClip { name = "Enemy_Attack" };
+            skill.effects.Add(new DamageEffect());
+
+            CallExecuteSkill(bs, attacker, skill, new List<CombatCharacter> { target });
+
+            int counterCount = enqueued.OfType<ParallelStep>().Count(s => s.Name == "Target:Riposte Counter");
+            Assert.AreEqual(1, counterCount, "Target with refreshed Riposte must counter-attack only once.");
+            // target attack = 30, refreshed amplitude = 100% -> damage range [24..36] (or crit [36..54]); 50% would be [12..18]
+            int damageTaken = 500 - attacker.currentHP;
+            Assert.GreaterOrEqual(damageTaken, 24, "Counter-attack should use the refreshed amplitude (100%).");
+
+            Object.DestroyImmediate(riposteClip);
+            Object.DestroyImmediate(skill.animationClip);
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void Riposte_Expiry_AfterRefresh()
+        {
+            var bs = MakeBattleSystem();
+
+            target.AddStatus(new RiposteStatusInstance(100, 2));
+            StatusProcessor.TickDurations(target, config.stunRecoveryResistBonus); // remaining = 1
+
+            // Refresh to duration 2
+            target.AddStatus(new RiposteStatusInstance(100, 2));
+
+            StatusProcessor.TickDurations(target, config.stunRecoveryResistBonus); // remaining = 1
+            Assert.IsTrue(target.HasActiveStatus(StatusType.Riposte), "Riposte should still be active with 1 turn remaining.");
+
+            StatusProcessor.TickDurations(target, config.stunRecoveryResistBonus); // remaining = 0 -> removed
+            Assert.IsFalse(target.HasActiveStatus(StatusType.Riposte), "Riposte should expire after the refreshed duration elapses.");
+
+            var skill = CombatTestHelper.CreateDamageSkill(1.0f);
+            skill.guaranteedHit = true;
+            skill.effects.Add(new DamageEffect());
+
+            int initialAttackerHP = attacker.currentHP;
+            CallExecuteSkill(bs, attacker, skill, new List<CombatCharacter> { target });
+            Assert.AreEqual(initialAttackerHP, attacker.currentHP, "Expired Riposte must not trigger a counter-attack.");
+
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void Riposte_ReapplyViaStatusEffectAndSelfStatusEffect_RefreshesExistingInstance()
+        {
+            var bs = MakeBattleSystem();
+
+            // Skill 1: Ally-targeted StatusEffect granting Riposte (amp 60, dur 3)
+            var grantSkill = ScriptableObject.CreateInstance<SkillData>();
+            grantSkill.skillId = "grant_riposte";
+            grantSkill.displayName = "Grant Riposte";
+            grantSkill.targetScope = TargetScope.Allies;
+            grantSkill.guaranteedHit = true;
+            grantSkill.effects.Add(new StatusEffect
+            {
+                statusType = StatusType.Riposte,
+                applicationChance = 100f,
+                amplitude = 60,
+                duration = 3
+            });
+
+            // Skill 2: SelfStatusEffect granting Riposte (amp 90, dur 2)
+            var selfSkill = ScriptableObject.CreateInstance<SkillData>();
+            selfSkill.skillId = "self_riposte";
+            selfSkill.displayName = "Self Riposte";
+            selfSkill.targetScope = TargetScope.Self;
+            selfSkill.guaranteedHit = true;
+            selfSkill.effects.Add(new SelfStatusEffect
+            {
+                statusType = StatusType.Riposte,
+                applicationChance = 100f,
+                amplitude = 90,
+                duration = 2
+            });
+
+            CallExecuteSkill(bs, guardian, grantSkill, new List<CombatCharacter> { target });
+            Assert.AreEqual(1, target.statusEffects.Count(s => s.type == StatusType.Riposte));
+            Assert.AreEqual(3, target.statusEffects.First(s => s.type == StatusType.Riposte).remainingDuration);
+            Assert.AreEqual(60, target.statusEffects.First(s => s.type == StatusType.Riposte).amplitude);
+
+            CallExecuteSkill(bs, target, selfSkill, new List<CombatCharacter> { target });
+            var ripostes = target.statusEffects.Where(s => s.type == StatusType.Riposte).ToList();
+            Assert.AreEqual(1, ripostes.Count, "Re-applying via SelfStatusEffect must not stack.");
+            Assert.IsInstanceOf<RiposteStatusInstance>(ripostes[0]);
+            Assert.AreEqual(2, ripostes[0].remainingDuration, "Duration should reset to SelfStatusEffect duration (2).");
+            Assert.AreEqual(90, ripostes[0].amplitude, "Amplitude should update to SelfStatusEffect amplitude (90).");
+
+            ScriptableObject.DestroyImmediate(grantSkill);
+            ScriptableObject.DestroyImmediate(selfSkill);
+            Object.DestroyImmediate(bs.gameObject);
+        }
+
+        [Test]
+        public void Riposte_StatusEffectOnSpawn_AppliedTwice_DoesNotStack()
+        {
+            var onSpawn = target.gameObject.AddComponent<StatusEffectOnSpawn>();
+            onSpawn.statusType = StatusType.Riposte;
+            onSpawn.amplitude = 80f;
+            onSpawn.duration = 3;
+
+            onSpawn.ApplyTo(target);
+            onSpawn.amplitude = 110f;
+            onSpawn.duration = 2;
+            onSpawn.ApplyTo(target);
+
+            var ripostes = target.statusEffects.Where(s => s.type == StatusType.Riposte).ToList();
+            Assert.AreEqual(1, ripostes.Count, "StatusEffectOnSpawn must produce RiposteStatusInstance so Riposte never stacks.");
+            Assert.IsInstanceOf<RiposteStatusInstance>(ripostes[0]);
+            Assert.AreEqual(2, ripostes[0].remainingDuration);
+            Assert.AreEqual(110, ripostes[0].amplitude);
         }
     }
 }

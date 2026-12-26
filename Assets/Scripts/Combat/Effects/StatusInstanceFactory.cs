@@ -76,6 +76,9 @@ namespace Nevergreen.Combat
                 case StatusType.LifeLink:
                     instance = new LifeLinkStatusInstance(context.battleSystem, amplitude, duration);
                     break;
+                case StatusType.Riposte:
+                    instance = new RiposteStatusInstance(amplitude, duration);
+                    break;
                 default:
                     instance = new StatusEffectInstance(type, targetStat, amplitude, duration, amplitudeType);
                     break;

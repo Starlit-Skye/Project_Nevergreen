@@ -202,7 +202,7 @@ namespace Nevergreen.Tests
             CallExecuteSkill(bs, target, flightSkill, new List<CombatCharacter> { target });
 
             // Give attacker Riposte
-            attacker.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            attacker.AddStatus(new RiposteStatusInstance(100, 3));
 
             // Target attacks the attacker who has Riposte
             var standardAttack = CombatTestHelper.CreateDamageSkill(1.0f);

@@ -2,7 +2,7 @@
 
 Owner: Combat Engineering Team
 Status: proposed
-Last verified: 2026-05-22
+Last verified: 2026-12-26
 Target build: Unity 2022.3 + Windows
 
 ## Purpose
@@ -13,7 +13,7 @@ The Riposte status effect allows a character to automatically counter-attack any
 - Out of scope: Visual rendering of status icons.
 
 ## Source of Truth
-- Code: `Assets/Scripts/Combat/SkillExecutor.cs` (Riposte simulation loop), `Assets/Scripts/Combat/Presentation/CombatPresentationDirector.cs` (Riposte animation/SFX resolution & flinch interrupt choreography), `Assets/Scripts/Data/CharacterData.cs` (`riposteClip`, `riposteSFX`), `Assets/Scripts/Data/SkillData.cs` (`StatusType.Riposte`), `Assets/Scripts/Combat/Effects/StatusEffect.cs` (standard application rules).
+- Code: `Assets/Scripts/Combat/SkillExecutor.cs` (Riposte simulation loop), `Assets/Scripts/Combat/Effects/RiposteStatusInstance.cs` (non-stacking replacement on `OnAdded`), `Assets/Scripts/Combat/Effects/StatusInstanceFactory.cs` (`StatusType.Riposte` creation), `Assets/Scripts/Combat/StatusEffectOnSpawn.cs` (spawn-time Riposte creation), `Assets/Scripts/Combat/Presentation/CombatPresentationDirector.cs` (Riposte animation/SFX resolution & flinch interrupt choreography), `Assets/Scripts/Data/CharacterData.cs` (`riposteClip`, `riposteSFX`), `Assets/Scripts/Data/SkillData.cs` (`StatusType.Riposte`), `Assets/Scripts/Combat/Effects/StatusEffect.cs` (standard application rules).
 - Data: `Assets/Scripts/Data/SkillData.cs` (`StatusType` enum contains `Riposte`), `Assets/Scripts/Data/CharacterData.cs` (`riposteClip`, `riposteSFX`).
 
 ## Inputs
@@ -26,8 +26,9 @@ States:
 - `Active`: Character has the Riposte status effect and will counter-attack when targeted.
 
 Transitions:
-1. `Inactive` -> `Active` when a skill executes a `StatusEffect` that applies `StatusType.Riposte`.
-2. `Active` -> `Inactive` when the Riposte status duration expires (ticked down via `StatusProcessor.TickDurations` on the character's turn).
+1. `Inactive` -> `Active` when a skill executes a status effect that applies `StatusType.Riposte`.
+2. `Active` -> `Active` when `StatusType.Riposte` is re-applied to a character that already has Riposte; `RiposteStatusInstance.OnAdded` removes any existing Riposte instance so the newest application replaces it (resetting `remainingDuration`, `amplitude`, and `Source`).
+3. `Active` -> `Inactive` when the Riposte status duration expires (ticked down via `StatusProcessor.TickDurations` on the character's turn).
 
 ## Timing Model
 - Update domain: combat action resolution.
@@ -62,6 +63,10 @@ Transitions:
    - **Defense Reduction**: Reduced by the target's defense stat (unless the skill ignores defense).
 
 ## Edge Cases
+- **Non-Stackable (Replace on Re-Apply)**:
+  - Riposte does not stack. If Riposte is applied to a character that already has a Riposte status, `RiposteStatusInstance.OnAdded` removes any existing Riposte instance on the host (mirroring `GuardStatusInstance`).
+  - As a result, only the newest Riposte remains: `remainingDuration` is reset (overwritten, not added) to the new application's duration — even if the new duration is shorter than the remaining turns — and `amplitude` and `Source` take the new application's values.
+  - All skill application paths (`StatusEffect`, `SelfStatusEffect`, `AdjacentAllyStatusEffect`, `ApplyStatusToGuardianEffect`) create `RiposteStatusInstance` via `StatusInstanceFactory`, and `StatusEffectOnSpawn` constructs `RiposteStatusInstance` directly. `CombatCharacter` remains agnostic of Riposte's stacking rules.
 - **Stunned State**:
   - If a character is stunned *before* the attack, the counter-attack does not trigger.
   - If the attack itself applies Stun to the character, the stun is applied during the skill's effects phase (prior to the Riposte check). The check will detect the newly applied stun (`isStunned == true`) and skip the counter-attack.
@@ -89,3 +94,9 @@ Transitions:
   - `Riposte_WithNoClipAssigned_LogsWarningAndSkipsUserAnimatorStep`: Verifies that an unassigned `riposteClip` logs a warning, skips the user `AnimatorStep`, and still resolves damage and target flinch.
   - `Riposte_WhenCounterMisses_StillEnqueuesRiposteAnimationAndSfx`: Verifies that riposte animation and SFX still play when the counter-attack misses.
   - `Riposte_MultipleRiposters_EnqueuesSequentialUniqueClips`: Verifies that multiple riposters triggered by an AoE enqueue their unique clips sequentially.
+  - `Riposte_Reapply_DoesNotAddSecondInstance`: Verifies that re-applying Riposte replaces the previous instance, keeping count at 1 with the new duration/amplitude/source, and fires `OnStatsChanged`.
+  - `Riposte_Reapply_ResetsDurationNotAdds`: Verifies that re-applying Riposte resets `remainingDuration` rather than adding to it, including when the new duration is shorter.
+  - `Riposte_Reapply_CounterAttackFiresOnce`: Verifies that a character with refreshed Riposte counter-attacks once using the refreshed amplitude.
+  - `Riposte_Expiry_AfterRefresh`: Verifies that Riposte ticks down from the refreshed duration and expires on schedule.
+  - `Riposte_ReapplyViaStatusEffectAndSelfStatusEffect_RefreshesExistingInstance`: Verifies that `StatusEffect` and `SelfStatusEffect` both create `RiposteStatusInstance` and replace without stacking.
+  - `Riposte_StatusEffectOnSpawn_AppliedTwice_DoesNotStack`: Verifies that `StatusEffectOnSpawn` creates `RiposteStatusInstance` and does not stack on re-application.

@@ -31,6 +31,10 @@ namespace Nevergreen.Combat
             {
                 instance = new LifeLinkStatusInstance(null, Mathf.RoundToInt(amplitude), duration);
             }
+            else if (statusType == StatusType.Riposte)
+            {
+                instance = new RiposteStatusInstance(Mathf.RoundToInt(amplitude), duration);
+            }
             else
             {
                 instance = new StatusEffectInstance(

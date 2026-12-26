@@ -847,7 +847,7 @@ namespace Nevergreen.Tests
             rngField?.SetValue(battleSystem, CombatTestHelper.CreateFixedRng(42));
 
             // Defender has Riposte and BleedOnAttack
-            defender.AddStatus(new StatusEffectInstance(StatusType.Riposte, 100, 3));
+            defender.AddStatus(new RiposteStatusInstance(100, 3));
             defender.AddStatus(new BleedOnAttackStatusInstance(battleSystem, 3, 2, 4, 100f) { Source = defender });
 
             var skill = CombatTestHelper.CreateDamageSkill();
