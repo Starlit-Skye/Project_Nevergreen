@@ -192,7 +192,11 @@ namespace Nevergreen.Prototype
         /// </summary>
         public void Refresh()
         {
-            if (_target == null) return;
+            if (_target == null)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
 
             UpdateStateConfig();
             SetHP(_target.currentHP, _currentMaxHP);

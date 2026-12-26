@@ -233,6 +233,21 @@ namespace Nevergreen.Prototype
             if (sr != null) sr.color = new Color(0.3f, 0.3f, 0.3f, 0.5f);
         }
 
+        public void RemoveHealthBar(CombatCharacter character)
+        {
+            if (character == null) return;
+            if (_hpBars.TryGetValue(character, out var bar))
+            {
+                _hpBars.Remove(character);
+                if (bar != null)
+                {
+                    bar.gameObject.SetActive(false);
+                    if (Application.isPlaying) Destroy(bar.gameObject);
+                    else DestroyImmediate(bar.gameObject);
+                }
+            }
+        }
+
         private void HandleCharacterSpawned(CombatCharacter character)
         {
             if (hpBarPrefab == null || worldSpaceCanvas == null) return;

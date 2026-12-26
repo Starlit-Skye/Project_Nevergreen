@@ -83,6 +83,7 @@ namespace Nevergreen.Combat
             {
                 onUiBatchOpen?.Invoke();
                 FinalizeDefeatsImmediately(report.CollectAllDefeats());
+                DestroyCharactersImmediately(report.CollectAllDestroyed());
                 return;
             }
 
@@ -124,6 +125,9 @@ namespace Nevergreen.Combat
 
             var allDefeats = rootReport.CollectAllDefeats();
             PresentScopedDefeats(allDefeats);
+
+            var allDestroyed = rootReport.CollectAllDestroyed();
+            PresentDestroyedCharacters(allDestroyed);
         }
 
         private void PresentSkillReport(SkillExecutionReport report, IAnimationStep extraParallelStep, Action onUiBatchOpen)
@@ -314,6 +318,7 @@ namespace Nevergreen.Combat
             }
 
             PresentScopedDefeats(report.CollectAllDefeats());
+            PresentDestroyedCharacters(report.CollectAllDestroyed());
         }
 
         private void PresentUnscopedReport(SkillExecutionReport report)
@@ -329,6 +334,9 @@ namespace Nevergreen.Combat
             {
                 PresentUnscopedDefeat(defeats[i]);
             }
+
+            var destroyed = report.CollectAllDestroyed();
+            PresentDestroyedCharacters(destroyed);
         }
 
         private ParallelStep BuildUiParallelStep(string name, SkillExecutionReport report)
@@ -559,6 +567,51 @@ namespace Nevergreen.Combat
             _onDefeatFinalized?.Invoke(defeat.Target);
             _view?.ShowDefeatedVisual(defeat.Target);
             _view?.HealthBarFor(defeat.Target)?.Refresh();
+        }
+
+        private void PresentDestroyedCharacters(List<CharacterDestroyedEvent> destroyed)
+        {
+            if (destroyed == null || destroyed.Count == 0) return;
+
+            if (!_deferDeathFinalization)
+            {
+                DestroyCharactersImmediately(destroyed);
+                return;
+            }
+
+            for (int i = 0; i < destroyed.Count; i++)
+            {
+                var target = destroyed[i]?.Target;
+                if (target == null) continue;
+
+                string name = target.DisplayName;
+                _animationQueue.Enqueue(new ActionStep($"{name} Cleanup", () => DestroyCharacterVisuals(target)));
+            }
+        }
+
+        private void DestroyCharactersImmediately(List<CharacterDestroyedEvent> destroyed)
+        {
+            if (destroyed == null) return;
+            for (int i = 0; i < destroyed.Count; i++)
+            {
+                DestroyCharacterVisuals(destroyed[i]?.Target);
+            }
+        }
+
+        private void DestroyCharacterVisuals(CombatCharacter character)
+        {
+            if (character == null) return;
+
+            _view?.RemoveHealthBar(character);
+
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(character.gameObject);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(character.gameObject);
+            }
         }
 
         private void HandleSafeguardTriggered(SafeguardType type, AnimationQueueState state)

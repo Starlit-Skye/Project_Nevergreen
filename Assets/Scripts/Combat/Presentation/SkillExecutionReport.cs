@@ -65,6 +65,16 @@ namespace Nevergreen.Combat
             return result;
         }
 
+        /// <summary>
+        /// Collects all character destruction events (e.g., Pile -> Destroyed) across this report and nested counters.
+        /// </summary>
+        public List<CharacterDestroyedEvent> CollectAllDestroyed()
+        {
+            var result = new List<CharacterDestroyedEvent>();
+            CollectDestroyedRecursive(result);
+            return result;
+        }
+
         private void CollectDefeatsRecursive(List<DefeatedEvent> targetList)
         {
             for (int i = 0; i < _events.Count; i++)
@@ -78,6 +88,22 @@ namespace Nevergreen.Combat
             for (int i = 0; i < _counters.Count; i++)
             {
                 _counters[i].CollectDefeatsRecursive(targetList);
+            }
+        }
+
+        private void CollectDestroyedRecursive(List<CharacterDestroyedEvent> targetList)
+        {
+            for (int i = 0; i < _events.Count; i++)
+            {
+                if (_events[i] is CharacterDestroyedEvent destroyed)
+                {
+                    targetList.Add(destroyed);
+                }
+            }
+
+            for (int i = 0; i < _counters.Count; i++)
+            {
+                _counters[i].CollectDestroyedRecursive(targetList);
             }
         }
     }

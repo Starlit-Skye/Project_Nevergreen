@@ -19,12 +19,18 @@ namespace Nevergreen.Combat
         private FormationManager _formationManager;
         private AnimationQueueProcessor _animationQueue;
         private BattleSystem _battleSystem; // To trigger CheckBattleEnd
+        private bool _deferObjectDestructionToPresenter;
 
-        public void Initialize(FormationManager formationManager, AnimationQueueProcessor animationQueue, BattleSystem battleSystem)
+        public void Initialize(
+            FormationManager formationManager,
+            AnimationQueueProcessor animationQueue,
+            BattleSystem battleSystem,
+            bool deferObjectDestructionToPresenter = false)
         {
             _formationManager = formationManager;
             _animationQueue = animationQueue;
             _battleSystem = battleSystem;
+            _deferObjectDestructionToPresenter = deferObjectDestructionToPresenter;
         }
 
         public void SubscribeCharacter(CombatCharacter character)
@@ -117,18 +123,22 @@ namespace Nevergreen.Combat
             // 2. Compact formation (handles any gap size from multi-rank characters)
             _formationManager.CompactFormation(team);
 
-            // 3. Enqueue physical destruction (after small delay for any lingering effects/animations)
-            if (_animationQueue != null && Application.isPlaying)
+            // 3. Physical destruction is owned by CombatPresentationDirector when wired via BattleSystem
+            // so Pile GameObjects and HPBars disappear after the killing animation/HP tween.
+            if (!_deferObjectDestructionToPresenter)
             {
-                _animationQueue.Enqueue(new ActionStep($"{character.DisplayName} Cleanup", () =>
+                if (_animationQueue != null && Application.isPlaying)
                 {
-                    UnityEngine.Object.Destroy(character.gameObject);
-                }));
-            }
-            else
-            {
-                if (Application.isPlaying) UnityEngine.Object.Destroy(character.gameObject);
-                else UnityEngine.Object.DestroyImmediate(character.gameObject);
+                    _animationQueue.Enqueue(new ActionStep($"{character.DisplayName} Cleanup", () =>
+                    {
+                        if (character != null) UnityEngine.Object.Destroy(character.gameObject);
+                    }));
+                }
+                else
+                {
+                    if (Application.isPlaying) UnityEngine.Object.Destroy(character.gameObject);
+                    else UnityEngine.Object.DestroyImmediate(character.gameObject);
+                }
             }
 
             // 4. Notify external systems

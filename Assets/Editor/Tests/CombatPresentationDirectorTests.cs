@@ -46,6 +46,7 @@ namespace Nevergreen.Tests
             public readonly Dictionary<CombatCharacter, FakeHealthBarView> Bars = new Dictionary<CombatCharacter, FakeHealthBarView>();
             public readonly List<string> Logs = new List<string>();
             public readonly List<CombatCharacter> DefeatedVisuals = new List<CombatCharacter>();
+            public readonly List<CombatCharacter> RemovedHealthBars = new List<CombatCharacter>();
 
             public FakeHealthBarView Register(CombatCharacter c)
             {
@@ -61,6 +62,14 @@ namespace Nevergreen.Tests
 
             public void AddLog(string line) => Logs.Add(line);
             public void ShowDefeatedVisual(CombatCharacter character) => DefeatedVisuals.Add(character);
+            public void RemoveHealthBar(CombatCharacter character)
+            {
+                if (character != null)
+                {
+                    Bars.Remove(character);
+                    RemovedHealthBars.Add(character);
+                }
+            }
         }
 
         private readonly List<Object> _created = new List<Object>();
@@ -260,6 +269,118 @@ namespace Nevergreen.Tests
             Assert.IsTrue(children.OfType<AnimatorStep>().Any(s => s.Name == "hit_Target"),
                 "When multi-hit stuns the riposter, normal blocking flinch should be used instead of interruptible flinch.");
             Assert.IsFalse(children.OfType<ActionStep>().Any(s => s.Name == "hit_interruptible_Target"));
+        }
+
+        [Test]
+        public void Director_PileDestroyedByAttack_EnqueuesCleanupAfterAttackAndRemovesHealthBar()
+        {
+            var bsGo = new GameObject("BS");
+            _created.Add(bsGo);
+            var bs = bsGo.AddComponent<BattleSystem>();
+
+            var attacker = CreateCharacter("Attacker", Team.Player, 1, maxHP: 100, attack: 30);
+            var pile = CreateCharacter("FallenEnemy", Team.Enemy, 1, maxHP: 20, attack: 10);
+            var backEnemy = CreateCharacter("BackEnemy", Team.Enemy, 2, maxHP: 50, attack: 10);
+
+            bs.StartBattle(new List<CombatCharacter> { attacker }, new List<CombatCharacter> { pile, backEnemy });
+
+            var lifecycle = (CharacterLifecycleManager)typeof(BattleSystem)
+                .GetField("_lifecycleManager", BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetValue(bs);
+            bs.PresentationDirector.Initialize(
+                bs.animationQueue,
+                lifecycle.FinalizeDefeat,
+                bs.EventRecorder.SyncCharacterHP,
+                deferDeathFinalization: true);
+
+            var view = new FakePresentationView();
+            view.Register(pile);
+            bs.PresentationDirector.SetView(view);
+
+            pile.state = LifeState.Pile;
+            pile.currentHP = 10;
+            bs.EventRecorder.SyncCharacterHP(pile);
+
+            var skill = CombatTestHelper.CreateDamageSkill(1.0f);
+            skill.guaranteedHit = true;
+            skill.animationClip = new AnimationClip { name = "Strike_Clip" };
+            _created.Add(skill.animationClip);
+            skill.effects.Add(new DamageEffect());
+
+            bs.ExecuteSkill(attacker, skill, new List<CombatCharacter> { pile });
+
+            Assert.AreEqual(LifeState.Destroyed, pile.state);
+            Assert.IsFalse(bs.EnemyTeam.Contains(pile), "Destroyed pile should be removed from team.");
+            Assert.AreEqual(1, backEnemy.rank, "Formation should be compacted.");
+
+            var steps = GetQueuedSteps(bs.animationQueue);
+            int attackIdx = steps.FindIndex(s => s.Name.StartsWith("Attacker:"));
+            int cleanupIdx = steps.FindIndex(s => s.Name == "FallenEnemy Cleanup");
+            Assert.GreaterOrEqual(attackIdx, 0, "Attack animation should be queued.");
+            Assert.Greater(cleanupIdx, attackIdx, "Pile cleanup must run AFTER the killing blow animation, not before.");
+            Assert.AreEqual(0, view.RemovedHealthBars.Count, "HPBar must not be removed before Cleanup step runs.");
+
+            steps[cleanupIdx].Start();
+            Assert.AreEqual(1, view.RemovedHealthBars.Count, "Cleanup step should remove the Pile's HPBar.");
+            Assert.IsTrue(pile == null, "Cleanup step should destroy the Pile GameObject.");
+        }
+
+        [Test]
+        public void Director_PileExpiresNaturally_EnqueuesCleanupAndRemovesHealthBar()
+        {
+            var bsGo = new GameObject("BS");
+            _created.Add(bsGo);
+            var bs = bsGo.AddComponent<BattleSystem>();
+
+            var hero = CreateCharacter("Hero", Team.Player, 1, maxHP: 100, attack: 20);
+            var pile = CreateCharacter("ExpiredPile", Team.Enemy, 1, maxHP: 20, attack: 10);
+            var backEnemy = CreateCharacter("BackEnemy", Team.Enemy, 2, maxHP: 50, attack: 10);
+
+            bs.StartBattle(new List<CombatCharacter> { hero }, new List<CombatCharacter> { pile, backEnemy });
+
+            var lifecycle = (CharacterLifecycleManager)typeof(BattleSystem)
+                .GetField("_lifecycleManager", BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetValue(bs);
+            bs.PresentationDirector.Initialize(
+                bs.animationQueue,
+                lifecycle.FinalizeDefeat,
+                bs.EventRecorder.SyncCharacterHP,
+                deferDeathFinalization: true);
+
+            var view = new FakePresentationView();
+            view.Register(pile);
+            bs.PresentationDirector.SetView(view);
+
+            pile.state = LifeState.Pile;
+            pile.currentHP = 10;
+
+            // Simulate BattleSystem.EndRound natural Pile expiry
+            pile.state = LifeState.Destroyed;
+
+            var steps = GetQueuedSteps(bs.animationQueue);
+            var cleanupStep = steps.FirstOrDefault(s => s.Name == "ExpiredPile Cleanup");
+            Assert.IsNotNull(cleanupStep, "Naturally expired Pile should enqueue a Cleanup step.");
+
+            cleanupStep.Start();
+            Assert.AreEqual(1, view.RemovedHealthBars.Count, "Cleanup step should remove the expired Pile's HPBar.");
+            Assert.IsTrue(pile == null, "Cleanup step should destroy the expired Pile GameObject.");
+        }
+
+        [Test]
+        public void HPBar_Refresh_WhenTargetDestroyed_DeactivatesBar()
+        {
+            var barGo = new GameObject("HPBar");
+            _created.Add(barGo);
+            var bar = barGo.AddComponent<Nevergreen.Prototype.HPBar>();
+
+            var target = CreateCharacter("TempTarget", Team.Enemy, 1, maxHP: 20);
+            bar.Initialize(target);
+            Assert.IsTrue(barGo.activeSelf);
+
+            Object.DestroyImmediate(target.gameObject);
+            bar.Refresh();
+
+            Assert.IsFalse(barGo.activeSelf, "HPBar should hide itself when its target GameObject has been destroyed.");
         }
     }
 }

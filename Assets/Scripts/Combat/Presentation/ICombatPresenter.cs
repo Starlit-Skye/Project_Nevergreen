@@ -23,6 +23,7 @@ namespace Nevergreen.Combat
         ICombatHealthBarView HealthBarFor(CombatCharacter character);
         void AddLog(string line);
         void ShowDefeatedVisual(CombatCharacter character);
+        void RemoveHealthBar(CombatCharacter character);
     }
 
     /// <summary>
@@ -59,6 +60,12 @@ namespace Nevergreen.Combat
                 _finalizeDefeat?.Invoke(defeat.Target, defeat.WasCritical);
                 _view?.ShowDefeatedVisual(defeat.Target);
                 _view?.HealthBarFor(defeat.Target)?.Refresh();
+            }
+
+            var destroyed = report.CollectAllDestroyed();
+            foreach (var evt in destroyed)
+            {
+                _view?.RemoveHealthBar(evt.Target);
             }
         }
     }

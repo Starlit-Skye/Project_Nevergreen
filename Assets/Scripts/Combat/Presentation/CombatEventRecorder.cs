@@ -33,6 +33,7 @@ namespace Nevergreen.Combat
             character.OnPeriodicEffectApplied += HandlePeriodicEffectApplied;
             character.OnStatsChanged += HandleStatsChanged;
             character.OnDefeated += HandleDefeated;
+            character.OnStateChanged += HandleStateChanged;
         }
 
         public void UnsubscribeCharacter(CombatCharacter character)
@@ -46,6 +47,7 @@ namespace Nevergreen.Combat
             character.OnPeriodicEffectApplied -= HandlePeriodicEffectApplied;
             character.OnStatsChanged -= HandleStatsChanged;
             character.OnDefeated -= HandleDefeated;
+            character.OnStateChanged -= HandleStateChanged;
         }
 
         public void UnsubscribeAll()
@@ -164,6 +166,16 @@ namespace Nevergreen.Combat
         {
             if (target == null) return;
             Emit(new DefeatedEvent(target, wasCritical));
+        }
+
+        private void HandleStateChanged(CombatCharacter target, LifeState newState)
+        {
+            if (target == null) return;
+            if (newState == LifeState.Destroyed)
+            {
+                UnsubscribeCharacter(target);
+                Emit(new CharacterDestroyedEvent(target));
+            }
         }
 
         private void Emit(CombatEvent evt)

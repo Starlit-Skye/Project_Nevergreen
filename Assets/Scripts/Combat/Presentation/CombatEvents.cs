@@ -188,5 +188,13 @@ namespace Nevergreen.Combat
             WasCritical = wasCritical;
         }
     }
+
+    public sealed class CharacterDestroyedEvent : CombatEvent
+    {
+        public CharacterDestroyedEvent(CombatCharacter target)
+            : base(target)
+        {
+        }
+    }
 }
 

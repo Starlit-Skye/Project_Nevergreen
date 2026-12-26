@@ -112,7 +112,7 @@ namespace Nevergreen.Combat
             _formationManager.enemySpacingX = enemySpacingX;
             
             _formationManager.Initialize(animationQueue);
-            _lifecycleManager.Initialize(_formationManager, animationQueue, this);
+            _lifecycleManager.Initialize(_formationManager, animationQueue, this, deferObjectDestructionToPresenter: true);
             _presentationDirector.Initialize(
                 animationQueue,
                 _lifecycleManager.FinalizeDefeat,
@@ -127,7 +127,6 @@ namespace Nevergreen.Combat
             _lifecycleManager.OnCharacterDefeated += (c) => OnCharacterDefeated?.Invoke(c);
             _lifecycleManager.OnCharacterRemoved += (c) =>
             {
-                _eventRecorder.UnsubscribeCharacter(c);
                 OnCharacterRemoved?.Invoke(c);
             };
             _lifecycleManager.OnCharacterSpawned += (c) =>
@@ -150,7 +149,8 @@ namespace Nevergreen.Combat
             _rng = new System.Random();
             CurrentRound = 0;
 
-            // Subscribe to defeat and presentation recording events
+            // Subscribe lifecycle manager BEFORE recorder so team removal, formation compaction,
+            // and CheckBattleEnd run before the presenter destroys the GameObject in EditMode.
             foreach (var c in _playerTeam.Concat(_enemyTeam))
             {
                 _lifecycleManager.SubscribeCharacter(c);
