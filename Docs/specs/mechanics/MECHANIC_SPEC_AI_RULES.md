@@ -84,7 +84,8 @@ for (attempt = 0; attempt < sequence_length; attempt++) {
 | `skipOnFailure` | true | false | true | bool | `SequenceBehavior` |
 
 ## Target Selection Rules
-- **Pile Avoidance**: When AI behaviors or targeting nodes (`SimpleTargeting`, `StatusPrioritizedTargeting`, etc.) evaluate valid targets, they actively prioritize non-pile targets. If active characters (`!c.IsPile`) exist in the valid target pool, all Piles are filtered out from primary target selection. Piles are only selected as primary targets if the entire valid target pool consists of Piles (fallback mode to avoid passing turn). Note that AOE trailing propagation may still hit Piles if they are positioned behind an active primary target.
+- **Pile Avoidance**: When AI behaviors or targeting nodes (`SimpleTargeting`, `StatusPrioritizedTargeting`, etc.) evaluate valid targets, they actively prioritize non-pile targets. If active characters (`!c.IsPile`) exist in the valid target pool, all Piles are filtered out from primary target selection. For most strategies, Piles are only selected as primary targets if the entire valid target pool consists of Piles (fallback mode to avoid passing turn). Note that AOE trailing propagation may still hit Piles if they are positioned behind an active primary target.
+- **`RandomNotSelf` Strict Pile Exclusion**: `SimpleTargeting.Strategy.RandomNotSelf` strictly excludes both the caster (`brain.Self`) and all Piles (`c.IsPile`). Unlike other strategies, it does **not** fall back to targeting Piles when no active non-self targets remain in range; instead, `TryResolveTargets` returns `false`, causing the parent behavior node to fail so `AIBrain` falls back to the next behavior element in `EnemyAIProfile.behaviors`.
 
 ## Edge Cases
 - **1-Skill Repetition**: If a character has only one skill and hits the `maxConsecutiveUses` limit, it will return an `AIDecision.Pass()`. The pass action resets the `consecutiveSkillUses` counter, allowing the skill to be used again on the next turn.
@@ -107,6 +108,10 @@ for (attempt = 0; attempt < sequence_length; attempt++) {
   - `SequenceBehavior_UsesSkill_WhenConditionMet`
   - `SequenceBehavior_ConditionFalseNoElse_SkipsStep_EvenWhenSkipOnFailureDisabled`
   - `SequenceBehavior_SelectedBranchUnusable_DoesNotTryOtherBranch`
+- Automated: `Assets/Editor/Tests/AIPileTargetingTests.cs`
+  - `SimpleTargeting_RandomNotSelf_AvoidsPilesIfAlternativeExists`
+  - `SimpleTargeting_RandomNotSelf_ReturnsFalseWhenOnlyPilesRemain`
+  - `RuleBasedBehavior_RandomNotSelf_FallsBackToNextBehaviorWhenOnlyPilesInRange`
 - Playtest: Verify a "Combo Dancer" enemy uses `Buff` -> `Heavy Attack` -> `Rest`.
 
 ## Validation

@@ -25,7 +25,7 @@ namespace Nevergreen.Combat.AI.Nodes
             FrontRank,
             /// <summary>Prioritize the target in the backmost rank (highest rank number).</summary>
             BackRank,
-            /// <summary>Pick targets at random from the valid pool, explicitly excluding the caster.</summary>
+            /// <summary>Pick targets at random from the valid pool, strictly excluding the caster and Piles.</summary>
             RandomNotSelf
         }
 
@@ -41,9 +41,12 @@ namespace Nevergreen.Combat.AI.Nodes
             if (strategy == Strategy.RandomNotSelf)
             {
                 pool.Remove(brain.Self);
+                pool.RemoveAll(c => c.IsPile);
             }
-
-            pool = pool.FilterPilesIfAlternativesExist();
+            else
+            {
+                pool = pool.FilterPilesIfAlternativesExist();
+            }
 
             if (pool.Count == 0) return false;
 
