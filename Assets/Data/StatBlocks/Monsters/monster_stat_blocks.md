@@ -38,7 +38,7 @@ This file contains the stat blocks for all Monsters, extracted from `Assets/Data
 | Jetpack Ace | 32 | 8 | 85% | 0% | 0 | 10% | 9 | 30% | 50% | 30% | 40% | 20% |
 | Overheating Golem | 39 | 9 | 65% | 0% | 10 | 0% | 3 | 110% | 20% | 70% | 50% | 20% |
 | Overmind Gremlin | 22 | 4 | 85% | 0% | 0 | 30% | 8 | 20% | 30% | 30% | 90% | 30% |
-| Scrap Heap Mech | 63 | 11 | 65% | 0% | 30 | 0% | 3 | 110% | 20% | 80% | 20% | 80% |
+| Scrap Heap Mech | 63 | 11 | 85% | 0% | 30 | 0% | 3 | 110% | 20% | 80% | 20% | 80% |
 | Shredder Bot | 44 | 5 | 85% | 0% | 0 | 0% | 5 | 110% | 20% | 50% | 30% | 40% |
 
 ## Elite
@@ -46,18 +46,18 @@ This file contains the stat blocks for all Monsters, extracted from `Assets/Data
 | Monster | HP | Atk | Acc | Crit | Def | Dg | Spd | Bleed | Blight | Stun | Debuff | Move |
 |---------|----|-----|-----|------|-----|----|-----|-------|--------|------|--------|------|
 | Gazer | 190 | 11 | 95% | 0% | 0 | 0% | 3 | 70% | 70% | 130% | 80% | 100% |
-| Guardian Hounds | 100 | 9 | 95% | 0% | 0 | 0% | 6 | 60% | 30% | 70% | 20% | 100% |
+| Guardian Hounds | 100 | 3 | 95% | 0% | 0 | 0% | 6 | 60% | 30% | 70% | 20% | 100% |
 | Jeweled Golem Big | 29 | 9 | 95% | 0% | 70 | 0% | 3 | 110% | 0% | 70% | 10% | 90% |
 | Jeweled Golem Med | 16 | 9 | 95% | 0% | 70 | 0% | 3 | 110% | 0% | 70% | 10% | 90% |
 | Jeweled Golem Small | 9 | 9 | 95% | 0% | 70 | 0% | 3 | 110% | 0% | 70% | 10% | 90% |
-| Screeching Corvus | 100 | 12 | 95% | 0% | 0 | 30% | 7 | 20% | 60% | 20% | 10% | 100% |
+| Screeching Corvus | 100 | 8 | 95% | 0% | 0 | 30% | 7 | 20% | 60% | 20% | 10% | 100% |
 
 ## Boss
 
 | Monster | HP | Atk | Acc | Crit | Def | Dg | Spd | Bleed | Blight | Stun | Debuff | Move |
 |---------|----|-----|-----|------|-----|----|-----|-------|--------|------|--------|------|
 | Corgian Bodyguard | 28 | 5 | 90% | 0% | 10 | 0% | 7 | 90% | 20% | 60% | 50% | 10% |
-| Feline Assassin | 24 | 12 | 90% | 0% | 0 | 3% | 6 | 20% | 20% | 10% | 30% | 20% |
-| Feline Protector | 43 | 7 | 85% | 0% | 30 | 0% | 4 | 20% | 20% | 70% | 30% | 60% |
+| Feline Assassin | 20 | 7 | 90% | 0% | 0 | 3% | 6 | 20% | 20% | 10% | 30% | 20% |
+| Feline Protector | 32 | 5 | 85% | 0% | 30 | 0% | 4 | 20% | 20% | 70% | 30% | 60% |
 | God Eye | 180 | 9 | 100% | 0% | 0 | 40% | 7 | 20% | 20% | 40% | 60% | 30% |
 | Rose Knight | 210 | 12 | 100% | 0% | 40 | 0% | 6 | 90% | 20% | 120% | 30% | 30% |
