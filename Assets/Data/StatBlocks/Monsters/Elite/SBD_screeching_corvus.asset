@@ -15,7 +15,7 @@ MonoBehaviour:
   attack: 8
   accuracy: 95
   critChance: 0
-  maxHP: 100
+  maxHP: 120
   defense: 0
   dodge: 30
   speed: 7
