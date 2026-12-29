@@ -28,7 +28,7 @@ MonoBehaviour:
           condition:
             rid: -2
           elseSkill: {fileID: 0}
-        - skill: {fileID: 11400000, guid: 41401e8c1b899044d8eeec207adb7fa1, type: 2}
+        - skill: {fileID: 11400000, guid: 9cff724e13ac127408c4872f03f8f79e, type: 2}
           condition:
             rid: -2
           elseSkill: {fileID: 0}

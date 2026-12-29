@@ -30,7 +30,7 @@ This file contains the stat blocks for all Monsters, extracted from `Assets/Data
 |---------|----|-----|-----|------|-----|----|-----|-------|--------|------|--------|------|
 | Apex Scratcher | 51 | 5 | 85% | 0% | 0 | 40% | 7 | 60% | 60% | 80% | 30% | 90% |
 | Bile Puker | 24 | 7 | 85% | 0% | 0 | 0% | 8 | 20% | 110% | 40% | 30% | 30% |
-| Corgian Cavalry | 54 | 10 | 85% | 0% | 0 | 10% | 6 | 60% | 20% | 30% | 30% | 50% |
+| Corgian Cavalry | 54 | 9 | 85% | 0% | 0 | 10% | 6 | 60% | 20% | 30% | 30% | 50% |
 | Corgian Knight | 44 | 8 | 85% | 0% | 10 | 0% | 7 | 80% | 20% | 60% | 10% | 20% |
 | Corgian Mage | 24 | 13 | 85% | 0% | 0 | 0% | 5 | 30% | 30% | 20% | 50% | 30% |
 | Gremling Shade | 25 | 7 | 85% | 0% | 0 | 5% | 6 | 100% | 100% | 20% | 20% | 20% |
@@ -46,11 +46,11 @@ This file contains the stat blocks for all Monsters, extracted from `Assets/Data
 | Monster | HP | Atk | Acc | Crit | Def | Dg | Spd | Bleed | Blight | Stun | Debuff | Move |
 |---------|----|-----|-----|------|-----|----|-----|-------|--------|------|--------|------|
 | Gazer | 190 | 11 | 95% | 0% | 0 | 0% | 3 | 70% | 70% | 130% | 80% | 100% |
-| Guardian Hounds | 100 | 3 | 95% | 0% | 0 | 0% | 6 | 60% | 30% | 70% | 20% | 100% |
+| Guardian Hounds | 100 | 6 | 95% | 0% | 0 | 0% | 6 | 60% | 30% | 70% | 20% | 100% |
 | Jeweled Golem Big | 29 | 9 | 95% | 0% | 70 | 0% | 3 | 110% | 0% | 70% | 10% | 90% |
-| Jeweled Golem Med | 16 | 9 | 95% | 0% | 70 | 0% | 3 | 110% | 0% | 70% | 10% | 90% |
-| Jeweled Golem Small | 9 | 9 | 95% | 0% | 70 | 0% | 3 | 110% | 0% | 70% | 10% | 90% |
-| Screeching Corvus | 100 | 8 | 95% | 0% | 0 | 30% | 7 | 20% | 60% | 20% | 10% | 100% |
+| Jeweled Golem Med | 16 | 7 | 95% | 0% | 70 | 0% | 3 | 110% | 0% | 70% | 10% | 90% |
+| Jeweled Golem Small | 9 | 5 | 95% | 0% | 70 | 0% | 3 | 110% | 0% | 70% | 10% | 90% |
+| Screeching Corvus | 120 | 8 | 95% | 0% | 0 | 30% | 7 | 20% | 60% | 20% | 10% | 100% |
 
 ## Boss
 
@@ -59,5 +59,5 @@ This file contains the stat blocks for all Monsters, extracted from `Assets/Data
 | Corgian Bodyguard | 28 | 5 | 90% | 0% | 10 | 0% | 7 | 90% | 20% | 60% | 50% | 10% |
 | Feline Assassin | 20 | 7 | 90% | 0% | 0 | 3% | 6 | 20% | 20% | 10% | 30% | 20% |
 | Feline Protector | 32 | 5 | 85% | 0% | 30 | 0% | 4 | 20% | 20% | 70% | 30% | 60% |
-| God Eye | 180 | 9 | 100% | 0% | 0 | 40% | 7 | 20% | 20% | 40% | 60% | 30% |
+| God Eye | 180 | 9 | 100% | 0% | 0 | 40% | 7 | 20% | 20% | 40% | 20% | 30% |
 | Rose Knight | 210 | 12 | 100% | 0% | 40 | 0% | 6 | 90% | 20% | 120% | 30% | 30% |

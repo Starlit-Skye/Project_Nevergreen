@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.TrinketData
   trinketId: TD_bloody_mace
   displayName: Oni Twinblade
-  description: Increased Attack + Decreased Accuracy
+  description: Increased Attack + Decreased Defense
   cannotBeRemoved: 0
   illustration: {fileID: 21300000, guid: b30a75dd0794ad845a27a4207d9ff260, type: 3}
   effectStrategies:
@@ -34,4 +34,4 @@ MonoBehaviour:
       data:
         statTarget: 1
         amplitudeType: 2
-        amount: 10
+        amount: -10

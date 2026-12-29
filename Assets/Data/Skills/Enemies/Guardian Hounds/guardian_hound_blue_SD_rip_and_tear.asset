@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Rip and Tear
   description: Deal damage to all enemies, apply Bleed.
   modifier:
-    damagePercent: 0.1
+    damagePercent: 0.3
     healPercent: 0
     accuracyMod: 0
     criticalMod: 7
@@ -47,7 +47,7 @@ MonoBehaviour:
         applicationChance: 110
         amplitude: 30
         amplitudeType: 0
-        duration: 3
+        duration: 5
         ignoreMiss: 0
     - rid: 3336827883048402946
       type: {class: DamageEffect, ns: Nevergreen.Combat, asm: Assembly-CSharp}
