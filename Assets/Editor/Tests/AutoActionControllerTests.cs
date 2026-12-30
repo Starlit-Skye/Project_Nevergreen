@@ -481,6 +481,175 @@ namespace Nevergreen.Tests
             Assert.AreEqual(1, _resolvedSkills.Count, "Remaining entries should be skipped after owner dies.");
             Assert.AreEqual(_takeFlightSkill, _resolvedSkills[0]);
         }
+
+        // ===================================================================
+        // Sequential Banner + Animation Playback Tests (SkillExecutor Queue)
+        // ===================================================================
+
+        private sealed class RecordingPresenter : ICombatPresenter
+        {
+            private readonly AnimationQueueProcessor _queue;
+            private readonly List<string> _timeline;
+
+            public RecordingPresenter(AnimationQueueProcessor queue, List<string> timeline)
+            {
+                _queue = queue;
+                _timeline = timeline;
+            }
+
+            public void Present(SkillExecutionReport report, System.Action onUiBatchOpen = null)
+            {
+                onUiBatchOpen?.Invoke();
+                string skillName = report.Skill.DisplayName;
+                _queue.Enqueue(new ActionStep($"Anim:{skillName}", () => _timeline.Add($"Anim:{skillName}")));
+            }
+        }
+
+        private (SkillExecutor executor, AnimationQueueProcessor queue, EnemySkillBanner banner, List<string> timeline)
+            CreateQueuedPresentationHarness()
+        {
+            var queueGo = new GameObject("AnimQueue");
+            var queue = queueGo.AddComponent<AnimationQueueProcessor>();
+            _trackedObjects.Add(queueGo);
+
+            var bannerGo = new GameObject("EnemySkillBanner");
+            var banner = bannerGo.AddComponent<EnemySkillBanner>();
+            typeof(EnemySkillBanner).GetField("_appearDuration", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(banner, 0f);
+            _trackedObjects.Add(bannerGo);
+
+            var timeline = new List<string>();
+            queue.OnAnimationFinished += (step, _) =>
+            {
+                if (step.Name.EndsWith("Skill Banner Show"))
+                {
+                    timeline.Add("Banner");
+                }
+            };
+
+            var presenter = new RecordingPresenter(queue, timeline);
+            var executor = new SkillExecutor();
+            executor.Initialize(queue, banner, _battleSystem, recorder: null, presenter: presenter);
+
+            // Initialize BattleSystem managers first so EnsureManagersInitialized() doesn't overwrite _skillExecutor
+            _battleSystem.animationQueue = queue;
+            typeof(BattleSystem).GetMethod("EnsureManagersInitialized", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(_battleSystem, null);
+            typeof(BattleSystem).GetField("_skillExecutor", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(_battleSystem, executor);
+
+            return (executor, queue, banner, timeline);
+        }
+
+        private static void PumpAnimationQueue(AnimationQueueProcessor queue, int maxSteps = 50)
+        {
+            var updateMethod = typeof(AnimationQueueProcessor).GetMethod("Update",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            for (int i = 0; i < maxSteps && queue.IsBusy; i++)
+            {
+                updateMethod.Invoke(queue, null);
+            }
+        }
+
+        [Test]
+        public void QueueEnemySkill_BackToBackAutoActions_PlayBannerThenAnimationSequentially()
+        {
+            var p1 = CreateTrackedCharacter("p1", Team.Player, 1);
+            SetPlayerTeam(new List<CombatCharacter> { p1 });
+            SetEnemyTeam(new List<CombatCharacter> { _owner });
+
+            var (_, queue, _, timeline) = CreateQueuedPresentationHarness();
+
+            _controller.autoActions.Add(new AutoActionEntry
+            {
+                skill = _takeFlightSkill,
+                trigger = AutoActionTrigger.RoundStart,
+                startRound = 1,
+                roundInterval = 1
+            });
+            _controller.autoActions.Add(new AutoActionEntry
+            {
+                skill = _secondSkill,
+                trigger = AutoActionTrigger.RoundStart,
+                startRound = 1,
+                roundInterval = 1
+            });
+
+            InvokeRoundStarted(1);
+            PumpAnimationQueue(queue);
+
+            Assert.IsFalse(queue.IsBusy, "Animation queue should drain completely.");
+            CollectionAssert.AreEqual(
+                new[]
+                {
+                    "Banner",
+                    "Anim:Take Flight",
+                    "Banner",
+                    "Anim:Second Auto Skill"
+                },
+                timeline,
+                "Each auto action must finish its banner and animation before the next banner starts.");
+        }
+
+        [Test]
+        public void QueueEnemySkill_PendingSkillSkipped_WhenUserDiesDuringFirstSkill()
+        {
+            var p1 = CreateTrackedCharacter("p1", Team.Player, 1);
+            SetPlayerTeam(new List<CombatCharacter> { p1 });
+            SetEnemyTeam(new List<CombatCharacter> { _owner });
+
+            var (executor, queue, _, timeline) = CreateQueuedPresentationHarness();
+            executor.OnActionResolved += (user, skill, ctx) =>
+            {
+                if (user == _owner && skill == _takeFlightSkill)
+                {
+                    _owner.state = LifeState.Dying;
+                }
+            };
+
+            var rng = CombatTestHelper.CreateFixedRng();
+            executor.QueueEnemySkill(_owner, _takeFlightSkill, new List<CombatCharacter> { _owner }, rng);
+            executor.QueueEnemySkill(_owner, _secondSkill, new List<CombatCharacter> { _owner }, rng);
+
+            PumpAnimationQueue(queue);
+
+            Assert.IsFalse(queue.IsBusy);
+            CollectionAssert.AreEqual(
+                new[] { "Banner", "Anim:Take Flight" },
+                timeline,
+                "Second pending skill banner and animation should be skipped when user dies during first skill.");
+        }
+
+        [Test]
+        public void QueueEnemySkill_SafeguardClearsPendingQueue_AndAllowsSubsequentSkills()
+        {
+            var p1 = CreateTrackedCharacter("p1", Team.Player, 1);
+            SetPlayerTeam(new List<CombatCharacter> { p1 });
+            SetEnemyTeam(new List<CombatCharacter> { _owner });
+
+            var (executor, queue, _, timeline) = CreateQueuedPresentationHarness();
+            var rng = CombatTestHelper.CreateFixedRng();
+
+            executor.QueueEnemySkill(_owner, _takeFlightSkill, new List<CombatCharacter> { _owner }, rng);
+            executor.QueueEnemySkill(_owner, _secondSkill, new List<CombatCharacter> { _owner }, rng);
+
+            // Simulate animation queue safeguard clearing active work
+            var triggerSafeguard = typeof(AnimationQueueProcessor).GetMethod("TriggerSafeguard",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            triggerSafeguard.Invoke(queue, new object[] { SafeguardType.QueueCap });
+
+            PumpAnimationQueue(queue);
+            Assert.AreEqual(0, timeline.Count, "Safeguard should clear both active and pending skills.");
+
+            // Subsequent skill should still execute normally (not stuck with _isProcessingEnemySkill = true)
+            executor.QueueEnemySkill(_owner, _secondSkill, new List<CombatCharacter> { _owner }, rng);
+            PumpAnimationQueue(queue);
+
+            CollectionAssert.AreEqual(
+                new[] { "Banner", "Anim:Second Auto Skill" },
+                timeline,
+                "Queue should recover cleanly after safeguard reset.");
+        }
     }
 }
 

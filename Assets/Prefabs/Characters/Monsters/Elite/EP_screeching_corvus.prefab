@@ -253,6 +253,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Combat.AutoActionController
   autoActions:
   - skill: {fileID: 11400000, guid: 68a2b5092d280c9479a8c5e30d1e88ca, type: 2}
+    trigger: 0
+    roundInterval: 1
+    startRound: 1
+  - skill: {fileID: 11400000, guid: 68a2b5092d280c9479a8c5e30d1e88ca, type: 2}
     trigger: 1
     roundInterval: 2
-    startRound: 1
+    startRound: 3

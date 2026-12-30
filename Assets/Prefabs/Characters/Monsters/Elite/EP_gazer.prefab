@@ -125,6 +125,7 @@ GameObject:
   - component: {fileID: 5081814153396628863}
   - component: {fileID: 7259023275852088247}
   - component: {fileID: 7664516674936550575}
+  - component: {fileID: 366975443181832492}
   m_Layer: 0
   m_Name: EP_gazer
   m_TagString: Untagged
@@ -238,3 +239,28 @@ MonoBehaviour:
     equippedTrinkets: []
   isStunned: 0
   skillUsesThisBattle_count: 0
+--- !u!114 &366975443181832492
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8677282494213934289}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c0407b20dc42ba4fbebfebd205ac28e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Combat.AutoActionController
+  autoActions:
+  - skill: {fileID: 11400000, guid: eb2b511657ca9a74ba34140994560f78, type: 2}
+    trigger: 1
+    roundInterval: 1
+    startRound: 1
+  - skill: {fileID: 11400000, guid: b944ca0ead889d24b81a911f19187762, type: 2}
+    trigger: 1
+    roundInterval: 1
+    startRound: 1
+  - skill: {fileID: 11400000, guid: 4b67f0bf79691d94181a86117fde08df, type: 2}
+    trigger: 2
+    roundInterval: 1
+    startRound: 1

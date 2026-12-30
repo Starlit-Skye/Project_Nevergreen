@@ -13,33 +13,12 @@ MonoBehaviour:
   m_Name: AI_Gazer
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Combat.AI.EnemyAIProfile
   behaviors:
-  - rid: 3336827746509652047
+  - rid: 3256086728103166034
   references:
     version: 2
     RefIds:
-    - rid: -2
-      type: {class: , ns: , asm: }
-    - rid: 3336827746509652047
-      type: {class: SequenceBehavior, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
+    - rid: 3256086728103166034
+      type: {class: RandomSkillBehavior, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
       data:
-        sequenceId: default
-        steps:
-        - skill: {fileID: 11400000, guid: eb2b511657ca9a74ba34140994560f78, type: 2}
-          condition:
-            rid: -2
-          elseSkill: {fileID: 0}
-        - skill: {fileID: 11400000, guid: b944ca0ead889d24b81a911f19187762, type: 2}
-          condition:
-            rid: -2
-          elseSkill: {fileID: 0}
-        - skill: {fileID: 11400000, guid: 4b67f0bf79691d94181a86117fde08df, type: 2}
-          condition:
-            rid: -2
-          elseSkill: {fileID: 0}
-        targeting:
-          rid: 3336827997312254027
-        skipOnFailure: 0
-    - rid: 3336827997312254027
-      type: {class: SimpleTargeting, ns: Nevergreen.Combat.AI.Nodes, asm: Assembly-CSharp}
-      data:
-        strategy: 0
+        maxConsecutiveUses: 0
+        excludeSkill: {fileID: 0}

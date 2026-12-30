@@ -141,3 +141,8 @@
 ### 26. Keep Feature-Specific Persistent State Inside Its Owning Manager
 - **Pattern**: Placing feature-specific meta-progression state (such as seen tutorial IDs) into `RunSessionManager` just because `SaveManager.SaveProfile()` already reads legacy `BossFormationChances` from `RunSessionManager`.
 - **Rule**: Keep feature-specific state inside its dedicated manager (e.g., `TutorialPopupManager._seenTutorialIds`) rather than bloating `RunSessionManager` with unrelated concerns. In `SaveManager.SaveProfile()`, read from the owning manager's singleton when present and fall back to preserving existing disk values from `LoadProfile()` when the manager is absent.
+
+
+### 27. Fix Queue Ordering in the Single Queue Owner Instead of Adding a Synchronized Second Queue
+- **Pattern**: Adding a second pending queue + processing flag + safeguard-reset event listener inside a caller (`SkillExecutor`) to work around FIFO interleaving in `AnimationQueueProcessor`.
+- **Rule**: Adding a second queue creates synchronization tax (extra state flags, safeguard/error reset hooks, `try/finally` continuations). Fix ordering directly in the single queue owner (`AnimationQueueProcessor` prepending steps enqueued during `step.Start()`) and keep the caller stateless. Also check whether existing EditMode tests reflect on private collection fields (e.g., `(Queue<IAnimationStep>)`) before changing their underlying type.

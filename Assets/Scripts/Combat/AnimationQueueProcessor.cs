@@ -19,7 +19,9 @@ namespace Nevergreen.Combat
 
         // --- Queue state ---
         private readonly Queue<IAnimationStep> _queue = new Queue<IAnimationStep>();
+        private readonly List<IAnimationStep> _pendingFrontSteps = new List<IAnimationStep>();
         private IAnimationStep _currentStep;
+        private bool _isStartingStep;
 
         // --- Lock tracking ---
         private bool _isInputLocked;
@@ -94,13 +96,20 @@ namespace Nevergreen.Combat
             }
 
             // Queue-cap safeguard: if already at cap, trigger and bail
-            if (_queue.Count + (_currentStep != null ? 1 : 0) >= QUEUE_CAP)
+            if (_queue.Count + _pendingFrontSteps.Count + (_currentStep != null ? 1 : 0) >= QUEUE_CAP)
             {
                 TriggerSafeguard(SafeguardType.QueueCap);
                 return;
             }
 
-            _queue.Enqueue(step);
+            if (_isStartingStep)
+            {
+                _pendingFrontSteps.Add(step);
+            }
+            else
+            {
+                _queue.Enqueue(step);
+            }
             _expectedTotalLength += step.ExpectedDuration;
 
             // Lock input on first enqueue
@@ -109,7 +118,7 @@ namespace Nevergreen.Combat
                 SetInputLocked(true);
             }
 
-            int totalCount = _queue.Count + (_currentStep != null ? 1 : 0);
+            int totalCount = _queue.Count + _pendingFrontSteps.Count + (_currentStep != null ? 1 : 0);
             OnAnimationEnqueued?.Invoke(step, totalCount);
 
             Debug.Log($"[AnimQueue] Enqueued '{step.Name}' ({step.ExpectedDuration:F2}s expected) | queue:{totalCount}");
@@ -171,10 +180,37 @@ namespace Nevergreen.Combat
 
         private void StartNextEntry()
         {
-            _currentStep = _queue.Dequeue();
-            _currentStep.Start();
+            var step = _queue.Dequeue();
+            _currentStep = step;
+            _isStartingStep = true;
+            try
+            {
+                step.Start();
+            }
+            finally
+            {
+                _isStartingStep = false;
+                if (_pendingFrontSteps.Count > 0)
+                {
+                    PrependSteps(_pendingFrontSteps);
+                    _pendingFrontSteps.Clear();
+                }
+            }
 
-            Debug.Log($"[AnimQueue] Playing '{_currentStep.Name}'");
+            Debug.Log($"[AnimQueue] Playing '{step.Name}'");
+        }
+
+        private void PrependSteps(List<IAnimationStep> steps)
+        {
+            int existingCount = _queue.Count;
+            for (int i = 0; i < steps.Count; i++)
+            {
+                _queue.Enqueue(steps[i]);
+            }
+            for (int i = 0; i < existingCount; i++)
+            {
+                _queue.Enqueue(_queue.Dequeue());
+            }
         }
 
         private void FinishCurrentEntry()
@@ -211,6 +247,7 @@ namespace Nevergreen.Combat
 
             // Clear everything
             _queue.Clear();
+            _pendingFrontSteps.Clear();
             _currentStep = null;
 
             SetInputLocked(false);

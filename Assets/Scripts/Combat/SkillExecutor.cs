@@ -59,9 +59,13 @@ namespace Nevergreen.Combat
         {
             if (_enemySkillBanner != null && _bannerQueue != null && user.team == Team.Enemy)
             {
-                _bannerQueue.Enqueue(new ActionStep($"{user.DisplayName} Skill Banner Show", () => _enemySkillBanner.Show(skill.displayName)));
-                _bannerQueue.Enqueue(new WaitTimerStep($"{user.DisplayName} Skill Banner Wait", _enemySkillBanner.AppearDuration));
-                _bannerQueue.Enqueue(new ActionStep($"{user.DisplayName} Execute {skill.displayName}", () => Execute(user, skill, targets, rng)));
+                _bannerQueue.Enqueue(new ActionStep($"{user.DisplayName} Start {skill.displayName}", () =>
+                {
+                    if (user == null || !user.IsAlive || skill == null) return;
+                    _bannerQueue.Enqueue(new ActionStep($"{user.DisplayName} Skill Banner Show", () => _enemySkillBanner.Show(skill.displayName)));
+                    _bannerQueue.Enqueue(new WaitTimerStep($"{user.DisplayName} Skill Banner Wait", _enemySkillBanner.AppearDuration));
+                    _bannerQueue.Enqueue(new ActionStep($"{user.DisplayName} Execute {skill.displayName}", () => Execute(user, skill, targets, rng)));
+                }));
             }
             else
             {
