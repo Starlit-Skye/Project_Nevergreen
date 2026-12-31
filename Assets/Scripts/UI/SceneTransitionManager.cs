@@ -12,57 +12,38 @@ namespace Nevergreen.UI
     /// </summary>
     public class SceneTransitionManager : MonoBehaviour
     {
-        private static SceneTransitionManager _instance;
-
-        public static SceneTransitionManager Instance
-        {
-            get
-            {
-                if (_instance == null)
-                {
-                    _instance = FindFirstObjectByType<SceneTransitionManager>();
-                    if (_instance == null)
-                    {
-                        var go = new GameObject("SceneTransitionManager");
-                        _instance = go.AddComponent<SceneTransitionManager>();
-                    }
-                }
-                return _instance;
-            }
-        }
+        public static SceneTransitionManager Instance;
 
         private SceneTransitionOverlay _activeOverlay;
         private bool _isFading;
 
         /// <summary>True while a fade-out, scene load, or fade-in is in progress.</summary>
-        public static bool IsFading => _instance != null && _instance._isFading;
+        public static bool IsFading => Instance != null && Instance._isFading;
 
         /// <summary>Fired whenever a fade-in animation finishes.</summary>
         public static event Action OnFadeInComplete;
 
         private void Awake()
         {
-            if (_instance != null && _instance != this)
+            if (Instance == null)
             {
-                if (Application.isPlaying)
-                    Destroy(gameObject);
-                else
-                    DestroyImmediate(gameObject);
-                return;
+                Instance = this;
+                if (Application.isPlaying && transform.parent == null)
+                {
+                    DontDestroyOnLoad(gameObject);
+                }
             }
-
-            _instance = this;
-            if (Application.isPlaying && transform.parent == null)
+            else
             {
-                DontDestroyOnLoad(gameObject);
+                Destroy(gameObject);
             }
         }
 
         private void OnDestroy()
         {
-            if (_instance == this)
+            if (Instance == this)
             {
-                _instance = null;
+                Instance = null;
             }
         }
 
@@ -73,12 +54,11 @@ namespace Nevergreen.UI
         /// </summary>
         public static void RegisterOverlay(SceneTransitionOverlay overlay)
         {
-            if (overlay == null) return;
+            if (overlay == null || Instance == null) return;
 
-            var manager = Instance;
-            manager._activeOverlay = overlay;
+            Instance._activeOverlay = overlay;
 
-            if (manager._isFading)
+            if (Instance._isFading)
             {
                 overlay.SnapOpaque();
             }
@@ -87,9 +67,9 @@ namespace Nevergreen.UI
         /// <summary>Called by <see cref="SceneTransitionOverlay"/> when it is disabled or destroyed.</summary>
         public static void UnregisterOverlay(SceneTransitionOverlay overlay)
         {
-            if (_instance != null && _instance._activeOverlay == overlay)
+            if (Instance != null && Instance._activeOverlay == overlay)
             {
-                _instance._activeOverlay = null;
+                Instance._activeOverlay = null;
             }
         }
 
@@ -106,13 +86,19 @@ namespace Nevergreen.UI
                 return;
             }
 
-            var manager = Instance;
-            if (manager._isFading)
+            if (Instance == null)
+            {
+                Debug.LogWarning("[SceneTransitionManager] No instance in scene. Loading scene directly.");
+                SceneManager.LoadScene(sceneName);
+                return;
+            }
+
+            if (Instance._isFading)
             {
                 return;
             }
 
-            manager.StartCoroutine(manager.LoadSceneRoutine(sceneName));
+            Instance.StartCoroutine(Instance.LoadSceneRoutine(sceneName));
         }
 
         /// <summary>
@@ -130,12 +116,14 @@ namespace Nevergreen.UI
         /// <summary>Plays the fade-out animation and holds the blocked overlay.</summary>
         public static IEnumerator FadeOut()
         {
+            if (Instance == null) yield break;
             yield return Instance.FadeOutRoutine();
         }
 
         /// <summary>Plays the fade-in animation, unblocks input, and fires <see cref="OnFadeInComplete"/>.</summary>
         public static IEnumerator FadeIn()
         {
+            if (Instance == null) yield break;
             yield return Instance.FadeInRoutine();
         }
 

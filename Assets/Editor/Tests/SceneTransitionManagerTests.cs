@@ -41,12 +41,11 @@ namespace Nevergreen.Tests
 
         private static void ResetSingleton()
         {
-            var instanceField = typeof(SceneTransitionManager).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static);
-            if (instanceField?.GetValue(null) is SceneTransitionManager existing && existing != null)
+            if (SceneTransitionManager.Instance != null)
             {
-                Object.DestroyImmediate(existing.gameObject);
+                Object.DestroyImmediate(SceneTransitionManager.Instance.gameObject);
+                SceneTransitionManager.Instance = null;
             }
-            instanceField?.SetValue(null, null);
 
             var eventField = typeof(SceneTransitionManager).GetField("OnFadeInComplete", BindingFlags.NonPublic | BindingFlags.Static);
             eventField?.SetValue(null, null);
@@ -74,10 +73,18 @@ namespace Nevergreen.Tests
             return controller;
         }
 
+        private SceneTransitionManager CreateManagerInstance()
+        {
+            var managerGo = new GameObject("TestSceneTransitionManager");
+            var manager = managerGo.AddComponent<SceneTransitionManager>();
+            SceneTransitionManager.Instance = manager;
+            _createdObjects.Add(managerGo);
+            return manager;
+        }
+
         private (SceneTransitionManager manager, SceneTransitionOverlay overlay, CanvasGroup canvasGroup) CreateTestSetup(RuntimeAnimatorController controller = null)
         {
-            var manager = SceneTransitionManager.Instance;
-            _createdObjects.Add(manager.gameObject);
+            var manager = CreateManagerInstance();
 
             var overlayGo = new GameObject("FadeOverlay");
             var canvasGroup = overlayGo.AddComponent<CanvasGroup>();
@@ -131,8 +138,7 @@ namespace Nevergreen.Tests
         [Test]
         public void RegisterOverlay_DuringActiveFade_SnapsNewOverlayOpaqueToPreventFlash()
         {
-            var manager = SceneTransitionManager.Instance;
-            _createdObjects.Add(manager.gameObject);
+            var manager = CreateManagerInstance();
 
             typeof(SceneTransitionManager)
                 .GetField("_isFading", BindingFlags.NonPublic | BindingFlags.Instance)
