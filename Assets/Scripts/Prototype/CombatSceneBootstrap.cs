@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -61,25 +63,23 @@ namespace Nevergreen.Prototype
             if (RunSessionManager.NextRoomData != null &&
                 RunSessionManager.NextRoomData.activationType == Nevergreen.Data.RoomActivationType.OnRoomLoaded)
             {
-                RunSessionManager.ActivateCurrentRoomEffect();
-                RunSessionManager.NextRoomData = null;
-                RunSessionManager.ShouldUseSavedFormation = false;
+                StartCoroutine(RunAfterFadeIn(() =>
+                {
+                    RunSessionManager.ActivateCurrentRoomEffect();
+                    RunSessionManager.NextRoomData = null;
+                    RunSessionManager.ShouldUseSavedFormation = false;
+                }));
                 return; // Bypass combat entirely
             }
 
             SpawnTeams();
-            InitializeBattle();
+            SetupBattle();
 
             // Save the run to persist the chosen formation and any pre-combat state changes
             SaveManager.SaveRun();
 
-            // If a ContinuousCombat room effect is queued, activate it now (after battle init)
-            if (RunSessionManager.NextRoomData != null &&
-                RunSessionManager.NextRoomData.activationType == Nevergreen.Data.RoomActivationType.ContinuousCombat)
-            {
-                RunSessionManager.ActivateCurrentRoomEffect();
-                RunSessionManager.NextRoomData = null;
-            }
+            // Defer battle start (and ContinuousCombat room effect) until fade-in finishes
+            StartCoroutine(StartBattleAfterFadeIn());
         }
 
         private void SpawnTeams()
@@ -287,7 +287,7 @@ namespace Nevergreen.Prototype
             }
         }
 
-        private void InitializeBattle()
+        private void SetupBattle()
         {
             if (battleSystem == null)
             {
@@ -309,8 +309,30 @@ namespace Nevergreen.Prototype
             // Subscribe RunSessionManager to battle events for victory room effects
             RunSessionManager.SubscribeToBattle(battleSystem);
             TutorialPopupManager.Instance?.SubscribeToBattle(battleSystem);
+        }
 
-            battleSystem.StartBattle(_spawnedPlayerTeam, _spawnedEnemyTeam);
+        private IEnumerator StartBattleAfterFadeIn()
+        {
+            yield return SceneTransitionManager.WaitForFadeIn();
+
+            if (battleSystem != null)
+            {
+                battleSystem.StartBattle(_spawnedPlayerTeam, _spawnedEnemyTeam);
+            }
+
+            // If a ContinuousCombat room effect is queued, activate it now (after fade-in & battle start)
+            if (RunSessionManager.NextRoomData != null &&
+                RunSessionManager.NextRoomData.activationType == Nevergreen.Data.RoomActivationType.ContinuousCombat)
+            {
+                RunSessionManager.ActivateCurrentRoomEffect();
+                RunSessionManager.NextRoomData = null;
+            }
+        }
+
+        private IEnumerator RunAfterFadeIn(Action action)
+        {
+            yield return SceneTransitionManager.WaitForFadeIn();
+            action?.Invoke();
         }
     }
 }

@@ -32,7 +32,7 @@ and respecting animation-driven input locks during combat resolution.
 - Input action: click a skill or move action during player turn
 - Input action: hover over candidate target
 - Input action: click a valid target
-- Input conditions: only active on player-controlled turn with an available action and unlocked input
+- Input conditions: only active on player-controlled turn with an available action, unlocked input, and no active scene fade transition (`SceneTransitionManager.IsFading == false`; the transition overlay blocks raycasts while fading)
 - Input buffering: Unknown
 
 ## State Model

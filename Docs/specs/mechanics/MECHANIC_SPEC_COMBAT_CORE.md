@@ -58,6 +58,7 @@ Transitions:
 
 ## Timing Model
 - Update domain: tick (turn/round steps in a turn-based loop)
+- Battle entry gate: `BattleSystem.StartBattle` (and the first round/turn) does not begin until `SceneTransitionManager.WaitForFadeIn()` completes after entering a battle room.
 - Tick rate: per turn event, duration in real-time units is Unknown
 - Order dependencies: at the start of each character's turn (in `BattleSystem.ProcessTurn`), processing occurs in order:
   (1) Apply DOT/HOT effects (`StatusProcessor.ProcessPeriodicEffects`),

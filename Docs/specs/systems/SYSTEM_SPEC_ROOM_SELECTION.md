@@ -72,7 +72,7 @@ Decouple room definition and metadata from execution behavior using ScriptableOb
   - Payload schema: `BattleOutcome` (enum: `Victory`, `Defeat`)
 - Event: Room Choice Button Click
   - Producer: Dynamic UI Buttons spawned in `CombatUI`
-  - Consumers: `RunSessionManager` (assigns `NextRoomData`), Scene Manager (triggers reload of the current combat scene)
+  - Consumers: `RunSessionManager` (assigns `NextRoomData`), `SceneTransitionManager` (plays fade-out clip to completion, then defers reloading the combat scene)
 - Signal: `CombatUI.ShowRoomSelectionImmediately()`
   - Producer: Room UI Controllers (`MarionetteSelectionController` on Confirm/Skip, `TheatreUIController` on Complete, `CombatRoomEffectStrategy`)
   - Consumers: `CombatUI` (evaluates rules, generates room choices, spawns selection buttons)
@@ -80,9 +80,9 @@ Decouple room definition and metadata from execution behavior using ScriptableOb
 ## Timing & Execution Model
 
 ### 1. Scene Load & Battle Phase
-1. `CombatSceneBootstrap.Start()` runs upon entering `"CombatPrototype"`.
-2. Check `NextRoomData.activationType == OnRoomLoaded`. If true, call `RunSessionManager.ActivateCurrentRoomEffect()`, clear `NextRoomData`, and return early (bypassing battle).
-3. If false, initialize teams and battle. If `activationType == ContinuousCombat`, activate strategy immediately.
+1. `SceneTransitionManager` automatically plays the fade-in clip after `"CombatPrototype"` finishes loading while `CombatSceneBootstrap.Start()` runs.
+2. Check `NextRoomData.activationType == OnRoomLoaded`. If true, wait for `SceneTransitionManager.WaitForFadeIn()`, then call `RunSessionManager.ActivateCurrentRoomEffect()`, clear `NextRoomData`, and return early (bypassing battle).
+3. If false, spawn teams, set up battle/UI behind the black overlay, and save run state. Wait for `SceneTransitionManager.WaitForFadeIn()` before calling `battleSystem.StartBattle(...)`. If `activationType == ContinuousCombat`, activate strategy immediately after fade-in and battle start.
 4. Battle proceeds to resolution (`BattleSystem` fires `OnBattleEnded`).
 
 ### 2. Post-Combat & Deferred Room Choice Generation

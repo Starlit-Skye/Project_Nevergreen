@@ -15,8 +15,8 @@ boss-room outcome transitions.
 - Out of scope: visual styling, animation implementation, cutscene implementation internals
 
 ## Source of Truth
-- Code: `Unknown` (combat screen implementation not provided)
-- Tests: `Unknown` (screen flow tests not provided)
+- Code: `Assets/Scripts/UI/SceneTransitionManager.cs`, `Assets/Scripts/UI/SceneTransitionOverlay.cs`, `Assets/Scripts/Prototype/CombatSceneBootstrap.cs`, `Assets/Scripts/Prototype/CombatUI.cs`
+- Tests: `Assets/Editor/Tests/SceneTransitionManagerTests.cs`
 - Design: https://docs.google.com/document/d/1DN-fIr9PG38hDRrMWJ5NrbWfTY-V7gf5Dz2cwSw3qUo/edit?tab=t.0
   (sections: UI Design -> Combat Screen, Inputs and Interactions -> Combat, Gameloop Flow, Combat,
   Alternative Game Start, Final Boss Fight, Technical)
@@ -24,6 +24,8 @@ boss-room outcome transitions.
 - Issue/ADR: Unknown
 
 ## Responsibilities
+- Play AnimationClip-driven screen fade-out before deferred scene loading and fade-in upon entering a scene (`SceneTransitionManager`).
+- Gate battle start in battle rooms until the screen fade-in animation completes (`CombatSceneBootstrap`).
 - Start combat when entering battle rooms.
 - Represent team ranks `1-4` with mirrored enemy/player spatial mapping.
 - Define combat orientation: player team on left facing right, enemy team on right facing left.
@@ -66,6 +68,11 @@ boss-room outcome transitions.
 - Persistence keys: Unknown
 
 ## Event Contracts
+- Event: `scene_fade_in_complete` (`SceneTransitionManager.OnFadeInComplete`)
+- Producer: `SceneTransitionManager`
+- Consumers: `CombatSceneBootstrap` (gates battle start and post-fade room effects), UI listeners
+- Payload schema: none (completion signal)
+
 - Event: `combat_screen_entered`
 - Producer: room navigation/run flow system
 - Consumers: combat setup, UI controller
@@ -93,7 +100,7 @@ boss-room outcome transitions.
 
 ## Timing Model
 - Update domain: event-driven screen state transitions around turn-based combat sessions
-- Tick/update order: enter room -> start battle (if present) -> resolve battle -> choose next route
+- Tick/update order: fade-out completes -> load scene -> enter room -> fade-in completes -> start battle (if present) -> resolve battle -> choose next route
 - Budget: Unknown
 
 ## Determinism

@@ -24,7 +24,7 @@ namespace Nevergreen.UI
             RunSessionManager.Clear();
 
             // Return to Main Menu
-            SceneManager.LoadScene("MainMenu");    
+            SceneTransitionManager.LoadScene("MainMenu");    
         }
     }
 }

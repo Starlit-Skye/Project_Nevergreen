@@ -168,7 +168,7 @@ namespace Nevergreen.UI
             SaveManager.IncrementRunCount();
 
             // Load combat scene
-            SceneManager.LoadScene(combatSceneName);
+            SceneTransitionManager.LoadScene(combatSceneName);
         }
 
         /// <summary>
@@ -181,7 +181,7 @@ namespace Nevergreen.UI
             if (loaded)
             {
                 RunSessionManager.IsResumingRun = true;
-                SceneManager.LoadScene(combatSceneName);
+                SceneTransitionManager.LoadScene(combatSceneName);
             }
             else
             {

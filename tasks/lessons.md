@@ -146,3 +146,8 @@
 ### 27. Fix Queue Ordering in the Single Queue Owner Instead of Adding a Synchronized Second Queue
 - **Pattern**: Adding a second pending queue + processing flag + safeguard-reset event listener inside a caller (`SkillExecutor`) to work around FIFO interleaving in `AnimationQueueProcessor`.
 - **Rule**: Adding a second queue creates synchronization tax (extra state flags, safeguard/error reset hooks, `try/finally` continuations). Fix ordering directly in the single queue owner (`AnimationQueueProcessor` prepending steps enqueued during `step.Start()`) and keep the caller stateless. Also check whether existing EditMode tests reflect on private collection fields (e.g., `(Queue<IAnimationStep>)`) before changing their underlying type.
+
+
+### 28. Keep Scene Transition Lifecycle Ownership Inside SceneTransitionManager
+- **Pattern**: Having destination scene bootstraps (like `CombatSceneBootstrap`) explicitly call `SceneTransitionManager.FadeIn()` and adding fallback auto-fade timers in `SceneTransitionManager` for scenes that don't.
+- **Rule**: `SceneTransitionManager` must own the entire transition lifecycle (`FadeOut` → deferred `LoadSceneAsync` → automatic `FadeIn`) so every scene (combat, non-combat, menus) fades in automatically without boilerplate. Scene bootstraps that need to gate gameplay (like starting a battle) should only passively wait via `SceneTransitionManager.WaitForFadeIn()`.

@@ -476,7 +476,7 @@ namespace Nevergreen.Prototype
         private void OnRoomChoiceClicked(RoomData selectedRoom)
         {
             RunSessionManager.NextRoomData = selectedRoom;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            SceneTransitionManager.LoadScene(SceneManager.GetActiveScene().name);
         }
 
         /// <summary>
@@ -753,12 +753,12 @@ namespace Nevergreen.Prototype
 
         private void OnNextRoomClicked()
         {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            SceneTransitionManager.LoadScene(SceneManager.GetActiveScene().name);
         }
 
         private void OnBackToMainMenuClicked()
         {
-            SceneManager.LoadScene("MainMenu");
+            SceneTransitionManager.LoadScene("MainMenu");
         }
 
         private void OnDestroy()

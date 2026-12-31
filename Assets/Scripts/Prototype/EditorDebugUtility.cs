@@ -51,7 +51,7 @@ namespace Nevergreen.Prototype
                     RunSessionManager.Clear();
 
                     // Return to Main Menu
-                    SceneManager.LoadScene("MainMenu");
+                    Nevergreen.UI.SceneTransitionManager.LoadScene("MainMenu");
                 }
 
                 if (Keyboard.current.spaceKey.wasPressedThisFrame)
