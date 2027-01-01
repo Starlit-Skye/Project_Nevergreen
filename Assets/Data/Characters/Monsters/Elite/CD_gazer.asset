@@ -23,7 +23,8 @@ MonoBehaviour:
   actionsPerRound: 1
   statPerLevel:
   - {fileID: 11400000, guid: 12545afb1ca565740a6f3d94269fd686, type: 2}
-  availableSkills: []
+  availableSkills:
+  - {fileID: 11400000, guid: eb2b511657ca9a74ba34140994560f78, type: 2}
   totalSkillPool: []
   size: 3
   leavesPileOnDeath: 0

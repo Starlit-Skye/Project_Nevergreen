@@ -36,7 +36,7 @@ namespace Nevergreen.Data
         public AnimationClip riposteClip;
 
         [Tooltip("Number of actions this character gets per round. Most characters = 1, some bosses = 2.")]
-        [Min(1)]
+        [Min(0)]
         public int actionsPerRound = 1;
 
         [Tooltip("Stat block for each level. Index 0 = level 1, index 1 = level 2, etc.")]

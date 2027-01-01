@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Nevergreen.Data.SkillData
   skillId: gazer_SD_abyss_gazes_back
   displayName: Abyss Gazes Back
-  description: Hits all enemies, apply Move Res Debuff
+  description: Hits all enemies, apply Move Res Debuff, applied Dodge Debuff
   modifier:
     damagePercent: 0.25
     healPercent: 0
@@ -23,6 +23,7 @@ MonoBehaviour:
   effects:
   - rid: 3336827746509651968
   - rid: 3336827746509651969
+  - rid: 6923364160436437066
   useRanks: 01000000020000000300000004000000
   targetRanks: 01000000
   targetScope: 2
@@ -51,4 +52,14 @@ MonoBehaviour:
         amplitude: 20
         amplitudeType: 2
         duration: 5
+        ignoreMiss: 0
+    - rid: 6923364160436437066
+      type: {class: StatusEffect, ns: Nevergreen.Combat, asm: Assembly-CSharp}
+      data:
+        statusType: 3
+        targetStat: 3
+        applicationChance: 100
+        amplitude: 10
+        amplitudeType: 2
+        duration: 3
         ignoreMiss: 0
