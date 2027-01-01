@@ -204,3 +204,29 @@ Plan: see presentation_refactor_plan.md (artifact). Implemented Phases 0–6 (Ph
 
 ## Review
 - Full EditMode suite: **907 / 909 passed** (+4 new `CombatPresentationDirectorTests`, zero regressions; only the 2 pre-existing `SettingsPanelControllerTests` failures remain).
+
+
+---
+
+# Task: Bound Summons Die After Their Summoner (God Eye & Rose Knight)
+
+## Checklist
+- [x] **1.** Added private `_boundSummons` dictionary in `CharacterLifecycleManager`, extended `RegisterSpawnedCharacter(character, boundToSummoner = null)`, cleared in `Initialize`, and added `KillBoundSummons` at the end of `FinalizeDefeat` (extracting bound summons before state transition to avoid EditMode fake-null, killing via `TakeDamage(currentHP, isCritical: true)` after state transition so Victory does not fire prematurely). `CombatCharacter` left untouched.
+- [x] **2.** Forwarded optional `boundToSummoner = null` parameter in `BattleSystem.RegisterSpawnedCharacter`.
+- [x] **3.** Opted in `GodEyeController` and `RoseKnightController` (`_battleSystem.RegisterSpawnedCharacter(allyCombat, _self)`), keeping `LivingFragmentsStatusInstance` persistent.
+- [x] **4.** Added `Assets/Editor/Tests/BoundSummonTests.cs` (7 tests including deferred PlayMode queue-ordering verification) and extended `GodEyeAITests.cs` and `RoseKnightAITests.cs`.
+- [x] **5.** Updated `Docs/specs/mechanics/MECHANIC_SPEC_MID_COMBAT_SUMMONING.md` and `Docs/specs/mechanics/MECHANIC_SPEC_COMBAT_CORE.md`.
+- [x] **6.** Verified compilation (`assets-refresh`) and EditMode test suites (`tests-run`).
+
+## Review
+- **Implementation**:
+  - Kept `CombatCharacter` completely unaware of summoning ownership; ownership lives strictly inside `CharacterLifecycleManager._boundSummons`.
+  - Fixed a Unity EditMode fake-null edge case caught by tests: `_boundSummons.Remove(character, out var boundSummons)` now runs before `character.state = LifeState.Destroyed` (which can synchronously `DestroyImmediate` the GameObject in headless EditMode), while `KillBoundSummons(boundSummons)` still runs *after* the state transition to guarantee boss-then-adds ordering and no premature Victory.
+- **Verification**:
+  - `assets-refresh`: compiled cleanly with zero script errors.
+  - `BoundSummonTests` (EditMode): **7 / 7 passed** (`0` failed).
+  - `GodEyeAITests` (EditMode): **8 / 8 passed** (`0` failed).
+  - `RoseKnightAITests` (EditMode): **13 / 13 passed** (`0` failed).
+  - `DeathAnimationParallelTests` (EditMode): **4 / 4 passed** (`0` failed).
+  - `LivingFragmentsTests` (EditMode): **3 / 3 passed** (`0` failed).
+  - `CombatPresentationDirectorTests` (EditMode): **7 / 7 passed** (`0` failed).

@@ -542,10 +542,10 @@ namespace Nevergreen.Combat
 
         public event Action<CombatCharacter> OnCharacterSpawned;
 
-        public void RegisterSpawnedCharacter(CombatCharacter character)
+        public void RegisterSpawnedCharacter(CombatCharacter character, CombatCharacter boundToSummoner = null)
         {
             EnsureManagersInitialized();
-            _lifecycleManager.RegisterSpawnedCharacter(character);
+            _lifecycleManager.RegisterSpawnedCharacter(character, boundToSummoner);
         }
 
         private void OnDestroy()

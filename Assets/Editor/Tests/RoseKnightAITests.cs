@@ -445,6 +445,52 @@ namespace Nevergreen.Tests
                 "Should not add a duplicate entry.");
         }
 
+        [Test]
+        public void Controller_SummonedAlliesDie_WhenRoseKnightDefeated()
+        {
+            var p1 = CreateTrackedCharacter("ceci", Team.Player, 1);
+            _boss.characterData.leavesPileOnDeath = false;
+
+            var allyStats = CombatTestHelper.CreateStatBlock(maxHP: 80);
+            var allyData = CombatTestHelper.CreateCharacterData("rose_add", "Rose Add", allyStats, CharacterTeamType.Enemy);
+            var allyPrefab = new GameObject("RoseAllyPrefab");
+            var allyPrefabCombat = allyPrefab.AddComponent<CombatCharacter>();
+            allyPrefabCombat.characterData = allyData;
+            _trackedObjects.Add(allyPrefab);
+            _controller.allyPrefab = allyPrefab;
+
+            BattleOutcome? outcome = null;
+            _battleSystem.OnBattleEnded += o => outcome = o;
+            _battleSystem.StartBattle(new List<CombatCharacter> { p1 }, new List<CombatCharacter> { _boss });
+
+            try
+            {
+                InvokeActionResolved(_summonSkill);
+                InvokeActionResolved(_summonSkill);
+
+                var summonedAllies = _battleSystem.EnemyTeam.Where(c => c != _boss).ToList();
+                Assert.AreEqual(2, summonedAllies.Count, "Rose Knight should have summoned 2 bound allies.");
+                foreach (var ally in summonedAllies)
+                    _trackedObjects.Add(ally.gameObject);
+
+                // Defeat Rose Knight
+                _boss.TakeDamage(_boss.currentHP);
+
+                Assert.AreEqual(LifeState.Destroyed, _boss.state);
+                foreach (var ally in summonedAllies)
+                {
+                    Assert.AreEqual(LifeState.Destroyed, ally.state, $"Summoned ally '{ally.DisplayName}' should die when Rose Knight is defeated.");
+                }
+                Assert.AreEqual(0, _battleSystem.EnemyTeam.Count);
+                Assert.AreEqual(BattleOutcome.Victory, outcome);
+            }
+            finally
+            {
+                SafeDestroyAsset(allyStats);
+                SafeDestroyAsset(allyData);
+            }
+        }
+
         // ===================================================================
         // Internal Helpers (reflection-based for testing)
         // ===================================================================
@@ -489,6 +535,21 @@ namespace Nevergreen.Tests
             var field = typeof(RoseKnightController).GetField("_markedRanks",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             field.SetValue(_controller, ranks);
+        }
+
+        private void InvokeActionResolved(SkillData skill)
+        {
+            var bsField = typeof(RoseKnightController).GetField("_battleSystem",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            bsField.SetValue(_controller, _battleSystem);
+
+            var selfField = typeof(RoseKnightController).GetField("_self",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            selfField.SetValue(_controller, _boss);
+
+            var method = typeof(RoseKnightController).GetMethod("HandleActionResolved",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            method.Invoke(_controller, new object[] { _boss, skill, null });
         }
     }
 }

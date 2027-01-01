@@ -369,6 +369,37 @@ namespace Nevergreen.Tests
             Assert.AreEqual("DamagePrefab(Clone)", spawned.gameObject.name, "Should spawn damage when protector already exists.");
         }
 
+        [Test]
+        public void Controller_SummonedAlliesDie_WhenGodEyeDefeated()
+        {
+            var p1 = CreateTrackedCharacter("ceci", Team.Player, 1);
+            _boss.characterData.leavesPileOnDeath = false;
+
+            BattleOutcome? outcome = null;
+            _battleSystem.OnBattleEnded += o => outcome = o;
+            _battleSystem.StartBattle(new List<CombatCharacter> { p1 }, new List<CombatCharacter> { _boss });
+
+            // Summon Protector and Damage allies via controller action resolution
+            InvokeActionResolved(_summonSkill);
+            InvokeActionResolved(_summonSkill);
+
+            var summonedAllies = _battleSystem.EnemyTeam.Where(c => c != _boss).ToList();
+            Assert.AreEqual(2, summonedAllies.Count, "God Eye should have summoned 2 bound allies.");
+            foreach (var ally in summonedAllies)
+                _trackedObjects.Add(ally.gameObject);
+
+            // Defeat God Eye
+            _boss.TakeDamage(_boss.currentHP);
+
+            Assert.AreEqual(LifeState.Destroyed, _boss.state);
+            foreach (var ally in summonedAllies)
+            {
+                Assert.AreEqual(LifeState.Destroyed, ally.state, $"Summoned ally '{ally.DisplayName}' should die when God Eye is defeated.");
+            }
+            Assert.AreEqual(0, _battleSystem.EnemyTeam.Count);
+            Assert.AreEqual(BattleOutcome.Victory, outcome);
+        }
+
         // ===================================================================
         // Internal Helpers (reflection-based for testing)
         // ===================================================================

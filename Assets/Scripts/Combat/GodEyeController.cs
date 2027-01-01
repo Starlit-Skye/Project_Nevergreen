@@ -163,7 +163,7 @@ namespace Nevergreen.Combat
             // properly initialize the combat character to set up stats, HP, skills, and AI brain
             allyCombat.InitializeForCombat(Team.Enemy, spawnRank);
 
-            _battleSystem.RegisterSpawnedCharacter(allyCombat);
+            _battleSystem.RegisterSpawnedCharacter(allyCombat, _self);
 
             string allyType = hasProtector ? "Damage" : "Protector";
             Debug.Log($"[GodEyeController] Summoned {allyType} ally '{allyCombat.DisplayName}' at rank {spawnRank}.");

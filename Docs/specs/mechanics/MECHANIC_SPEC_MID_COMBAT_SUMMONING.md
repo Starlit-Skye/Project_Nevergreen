@@ -2,7 +2,7 @@
 
 Owner: Combat Engineering Team
 Status: active
-Last verified: 2026-10-08
+Last verified: 2027-01-01
 Verified commit: HEAD
 Target build: Unity 2022.3 + Windows
 
@@ -15,14 +15,18 @@ The Mid-Combat Summoning mechanic provides a generalized architecture for dynami
 
 ## Source of Truth
 - Code:
-  - `Assets/Scripts/Combat/BattleSystem.cs`: Core battle engine exposing `RegisterSpawnedCharacter()`, `ExecuteMoveAndShift()`, `GetXPositionForRank()`, `PlayerTeam`, and `EnemyTeam`.
-  - `Assets/Scripts/Combat/CharacterLifecycleManager.cs`: Handles dynamic registration, event subscription (`OnDefeated`, `OnStateChanged`), trait activation, and `OnCharacterSpawned` invocation.
-  - `Assets/Scripts/Combat/CombatCharacter.cs`: Defines `InitializeForCombat(Team, rank)` setting up stats, HP, skills, and AI brain components.
-  - `Assets/Scripts/Combat/GodEyeController.cs`: Boss controller pattern intercepting `OnActionResolved` for dynamic mid-combat summons.
-  - `Assets/Scripts/Combat/RoseKnightController.cs`: Secondary controller pattern intercepting action resolution for mid-combat allies.
+  - `Assets/Scripts/Combat/BattleSystem.cs`: Core battle engine exposing `RegisterSpawnedCharacter(character, boundToSummoner)`, `ExecuteMoveAndShift()`, `GetXPositionForRank()`, `PlayerTeam`, and `EnemyTeam`.
+  - `Assets/Scripts/Combat/CharacterLifecycleManager.cs`: Handles dynamic registration, private bound-summon ownership tracking (`_boundSummons`), event subscription (`OnDefeated`, `OnStateChanged`), post-finalization bound-summon cascade (`FinalizeDefeat` -> `KillBoundSummons`), trait activation, and `OnCharacterSpawned` invocation.
+  - `Assets/Scripts/Combat/CombatCharacter.cs`: Defines `InitializeForCombat(Team, rank)` setting up stats, HP, skills, and AI brain components. Remains completely decoupled from summon ownership.
+  - `Assets/Scripts/Combat/GodEyeController.cs`: Boss controller pattern intercepting `OnActionResolved` for dynamic mid-combat summons (registers adds bound to `_self`).
+  - `Assets/Scripts/Combat/RoseKnightController.cs`: Secondary controller pattern intercepting action resolution for mid-combat allies (registers adds bound to `_self`).
+  - `Assets/Scripts/Combat/Effects/LivingFragmentsStatusInstance.cs`: Persistent post-death split summon pattern (omits `boundToSummoner`).
   - `Assets/Scripts/Combat/AI/Nodes/GodEyeTurnBehaviorNode.cs`: AI node pattern evaluating team capacity before queuing summon skills.
 - Tests:
-  - `Assets/Editor/Tests/GodEyeAITests.cs`: Automated unit tests verifying mid-combat summoning, prefab selection, and formation shifting.
+  - `Assets/Editor/Tests/BoundSummonTests.cs`: Automated EditMode tests verifying bound vs. persistent summons, deferred boss-then-adds death ordering, Pile bypass, and no premature Victory.
+  - `Assets/Editor/Tests/GodEyeAITests.cs`: Automated unit tests verifying mid-combat summoning, prefab selection, formation shifting, and bound-add death on boss defeat.
+  - `Assets/Editor/Tests/RoseKnightAITests.cs`: Automated unit tests verifying Rose Knight AI, summoning, and bound-add death on boss defeat.
+  - `Assets/Editor/Tests/LivingFragmentsTests.cs`: Automated unit tests verifying persistent post-death fragment spawns.
 
 ## Inputs
 - Summon Trigger: Executed via modular `ISkillEffect`, skill resolution event (`OnActionResolved`), status effect tick, or character trait event.
@@ -31,6 +35,7 @@ The Mid-Combat Summoning mechanic provides a generalized architecture for dynami
   - `targetTeam` (`Team`): Team allegiance (`Team.Player` or `Team.Enemy`).
   - `targetRank` (`int`): Desired rank position (1 = front rank). Optional; if omitted, appends to the back of the formation.
   - `maxTeamSize` (`int`): Maximum allowed alive members for the target team (default: 4).
+  - `boundToSummoner` (`CombatCharacter`, optional, default `null`): When supplied to `RegisterSpawnedCharacter`, binds the summoned unit's lifespan to that summoner so it is defeated once the summoner's defeat finalizes. Omit (`null`) for persistent summons.
 
 ## State Model
 States:
@@ -58,6 +63,7 @@ Transitions:
   2. `CombatCharacter.InitializeForCombat` must complete before `RegisterSpawnedCharacter`.
   3. `RegisterSpawnedCharacter` must add the unit to the team list before `ExecuteMoveAndShift` runs.
   4. All spawn and shift steps run synchronously within the current action resolution block before turn advancement.
+  5. **Bound Summon Defeat Ordering**: When a summoner's `Die` animation completes, `CharacterLifecycleManager.FinalizeDefeat` extracts its `_boundSummons` entry, transitions the summoner to `LifeState.Destroyed` or `LifeState.Pile` first (preventing `BattleSystem.CheckBattleEnd()` from firing premature Victory while adds are still dying), and then defeats each still-`Alive` bound add via `summon.TakeDamage(summon.currentHP, isCritical: true)`. The adds' `OnDefeated` events merge into a single `Deaths Parallel` step right after the boss is removed, and Victory fires once the adds finish dying.
 
 ## Determinism
 - Deterministic across clients: Yes.
@@ -166,8 +172,8 @@ namespace Nevergreen.Combat
 
             allyCombat.InitializeForCombat(teamType, spawnRank);
 
-            // Step 4: Battle System Registration
-            battle.RegisterSpawnedCharacter(allyCombat);
+            // Step 4: Battle System Registration (pass boundToSummoner: user for bound summons, omit for persistent)
+            battle.RegisterSpawnedCharacter(allyCombat, boundToSummoner: user);
 
             // Step 5: Formation Rank Shifting
             if (targetRank >= 1 && targetRank <= spawnRank)
@@ -228,7 +234,9 @@ public class BossSummonController : MonoBehaviour
         );
         GameObject prefabToSpawn = hasTank ? damageAllyPrefab : tankAllyPrefab;
 
-        SummonHelper.SpawnAndRegister(_battleSystem, Team.Enemy, prefabToSpawn, targetRank: _self.rank);
+        // Register with boundToSummoner: _self so adds die after the boss's death animation finishes
+        _battleSystem.RegisterSpawnedCharacter(allyCombat, boundToSummoner: _self);
+        _battleSystem.ExecuteMoveAndShift(allyCombat, _self.rank);
     }
 }
 ```
@@ -289,9 +297,22 @@ flowchart TD
 3. **Initialize `CombatCharacter`**:
    Invoke `allyCombat.InitializeForCombat(teamType, spawnRank)` to set up stats, HP, skill lists, and AI brain components.
 4. **Register with `BattleSystem`**:
-   Invoke `battleSystem.RegisterSpawnedCharacter(allyCombat)` to add the character to the team list, subscribe lifecycle events, activate traits, and fire `OnCharacterSpawned`.
+   Invoke `battleSystem.RegisterSpawnedCharacter(allyCombat, boundToSummoner)` to add the character to the team list, optionally record summoner ownership inside `CharacterLifecycleManager`, subscribe lifecycle events, activate traits, and fire `OnCharacterSpawned`.
 5. **Execute Formation Rank Shift**:
    If inserting at a target rank (e.g., front rank or user's rank), invoke `battleSystem.ExecuteMoveAndShift(allyCombat, targetRank)` to reposition units cleanly.
+
+---
+
+## Bound vs. Persistent Summons
+
+Summoner ownership is tracked privately inside `CharacterLifecycleManager` (`Dictionary<CombatCharacter, List<CombatCharacter>> _boundSummons`), keeping `CombatCharacter` completely unaware of summoning semantics:
+
+- **Bound Summons** (`boundToSummoner: _self`): Used by `GodEyeController` and `RoseKnightController`. When the summoner finishes its `Die` animation and `CharacterLifecycleManager.FinalizeDefeat` executes:
+  1. The summoner's bound-summon list is removed from `_boundSummons` before state transition (preventing re-entrancy loops and avoiding Unity fake-null issues in headless/EditMode when `DestroyImmediate` runs synchronously).
+  2. The summoner transitions to `LifeState.Destroyed` (or `LifeState.Pile`). Any `CheckBattleEnd()` triggered by the summoner's removal sees the bound adds are still `Alive`, preventing premature Victory.
+  3. Each still-`Alive` bound add receives `TakeDamage(summon.currentHP, isCritical: true)`. Using `isCritical: true` skips Pile formation on the adds, and `CombatPresentationDirector.PresentUnscopedDefeat` merges all bound adds into one `Deaths Parallel` step right after the boss is removed.
+  4. Once the adds finish dying and transition to `LifeState.Destroyed`, `CheckBattleEnd()` triggers Victory.
+- **Persistent Summons** (`boundToSummoner: null`, default): Used by `LivingFragmentsStatusInstance` and any summon that should outlive its source. They are never added to `_boundSummons` and remain alive independently.
 
 ---
 
@@ -300,6 +321,8 @@ flowchart TD
 - Full Team Capacity: Skill effects and AI nodes check `team.Count(c => c.IsAlive) < maxTeamSize` to avoid exceeding formation bounds.
 - Multi-Rank Combatants: Spawn rank calculation evaluates `c.OccupiedRanks.Max()` to ensure large multi-rank units are respected when calculating append positions.
 - Rank Shift Insertion: Inserting a unit at rank `R` using `ExecuteMoveAndShift` cleanly shifts the existing occupant of rank `R` and all higher-ranked combatants back by 1 rank.
+- Pre-Defeated or Pile Bound Adds: Bound adds that already died or became a `Pile` before the summoner's finalization are skipped (`!summon.IsAlive`); existing Piles decay normally and do not block Victory.
+- Summoner Leaves a Pile: Even if a summoner has `leavesPileOnDeath == true` and dies to a non-critical hit, `FinalizeDefeat` still kills all of its bound adds after transitioning the summoner to `LifeState.Pile`.
 
 ## Failure Modes
 - Null `BattleSystem`: Returns early or logs warning without throwing unhandled exceptions.
@@ -312,6 +335,15 @@ flowchart TD
 
 ## Acceptance Tests
 - Automated:
+  - `BoundSummonTests.BoundSummon_DiesWhenBossDefeated_NoPileAndTriggersVictory`: Verifies bound add is destroyed without forming a Pile and Victory triggers.
+  - `BoundSummonTests.DeferredDeath_BossDiesAndRemovedBeforeAddsDie_NoPrematureVictory`: Verifies PlayMode queue order (boss dies -> boss removed -> adds die simultaneously -> Victory) with no premature Victory.
+  - `BoundSummonTests.PersistentSummon_SurvivesWhenBossDefeated`: Verifies persistent summons (`boundToSummoner == null`) survive summoner defeat.
+  - `BoundSummonTests.MultipleBoundSummons_AllDieWhenBossDefeated`: Verifies all bound adds die together.
+  - `BoundSummonTests.BoundAddDefeatedFirst_ThenBossDefeated_NoErrorsAndVictory`: Verifies pre-killed bound adds cause no errors on boss defeat.
+  - `BoundSummonTests.BoundAddAlreadyPile_SkippedWhenBossDefeated`: Verifies existing add Piles are skipped cleanly.
+  - `BoundSummonTests.BossBecomesPile_StillKillsBoundAdds`: Verifies bound adds die even if the summoner becomes a Pile.
+  - `GodEyeAITests.Controller_SummonedAlliesDie_WhenGodEyeDefeated`: Verifies God Eye's summoned adds die when God Eye is defeated.
+  - `RoseKnightAITests.Controller_SummonedAlliesDie_WhenRoseKnightDefeated`: Verifies Rose Knight's summoned adds die when Rose Knight is defeated.
   - `GodEyeAITests.Controller_SummonProtector_WhenNoneExists`: Verifies Protector ally spawns at rank 1 when no Protector is active.
   - `GodEyeAITests.Controller_SummonDamage_WhenProtectorExists`: Verifies Damage ally spawns when a Protector is already present.
   - `GodEyeAITests.TurnBehavior_Summons_WhenTeamHasLessThan4Members`: Verifies AI node selects summon skill when team size < 4.
@@ -320,6 +352,8 @@ flowchart TD
   - Verify summoned unit appears at correct visual position with correct team sprite orientation.
   - Verify existing units visually shift backward when an ally is inserted into an occupied rank.
   - Verify summoned unit appears in combat turn tracking and acts on subsequent turns.
+  - Verify in God Eye and Rose Knight boss fights that defeating the boss plays the boss's death animation and removes the boss, then kills all summoned adds together (no Piles) before triggering Victory.
+  - Verify Living Fragments spawns persist independently.
 
 ## Missing Evidence
 - None. System design and implementation patterns are fully grounded in codebase facts and verified unit tests.

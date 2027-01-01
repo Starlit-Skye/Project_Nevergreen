@@ -20,6 +20,7 @@ namespace Nevergreen.Combat
         private AnimationQueueProcessor _animationQueue;
         private BattleSystem _battleSystem; // To trigger CheckBattleEnd
         private bool _deferObjectDestructionToPresenter;
+        private readonly Dictionary<CombatCharacter, List<CombatCharacter>> _boundSummons = new Dictionary<CombatCharacter, List<CombatCharacter>>();
 
         public void Initialize(
             FormationManager formationManager,
@@ -31,6 +32,7 @@ namespace Nevergreen.Combat
             _animationQueue = animationQueue;
             _battleSystem = battleSystem;
             _deferObjectDestructionToPresenter = deferObjectDestructionToPresenter;
+            _boundSummons.Clear();
         }
 
         public void SubscribeCharacter(CombatCharacter character)
@@ -45,7 +47,7 @@ namespace Nevergreen.Combat
             character.OnStateChanged -= HandleCharacterStateChanged;
         }
 
-        public void RegisterSpawnedCharacter(CombatCharacter character)
+        public void RegisterSpawnedCharacter(CombatCharacter character, CombatCharacter boundToSummoner = null)
         {
             if (character == null) return;
 
@@ -53,6 +55,19 @@ namespace Nevergreen.Combat
             if (!team.Contains(character))
             {
                 team.Add(character);
+            }
+
+            if (boundToSummoner != null && boundToSummoner != character)
+            {
+                if (!_boundSummons.TryGetValue(boundToSummoner, out var summons))
+                {
+                    summons = new List<CombatCharacter>();
+                    _boundSummons[boundToSummoner] = summons;
+                }
+                if (!summons.Contains(character))
+                {
+                    summons.Add(character);
+                }
             }
 
             SubscribeCharacter(character);
@@ -74,6 +89,10 @@ namespace Nevergreen.Combat
         public void FinalizeDefeat(CombatCharacter character, bool wasCritical)
         {
             if (character == null) return;
+
+            // Extract bound summons before state transitions: in headless/EditMode, setting
+            // LifeState.Destroyed can synchronously DestroyImmediate the GameObject.
+            _boundSummons.Remove(character, out var boundSummons);
 
             bool canFormPile = character.characterData != null && character.characterData.leavesPileOnDeath;
             string displayName = character.DisplayName;
@@ -100,6 +119,21 @@ namespace Nevergreen.Combat
                 character.pileDuration = defaultDuration;
 
                 Debug.Log($"[CharacterLifecycleManager] {character.DisplayName} has become a Pile. HP: {character.currentHP}, Duration: {character.pileDuration}");
+            }
+
+            // Defeat any bound summons AFTER the summoner's state transitions to Destroyed/Pile
+            // so BattleSystem.CheckBattleEnd() does not trigger Victory before adds finish dying.
+            KillBoundSummons(boundSummons);
+        }
+
+        private void KillBoundSummons(List<CombatCharacter> summons)
+        {
+            if (summons == null) return;
+
+            foreach (var summon in summons)
+            {
+                if (summon == null || !summon.IsAlive) continue;
+                summon.TakeDamage(summon.currentHP, isCritical: true);
             }
         }
 
